@@ -1,3 +1,7 @@
+> **Superseded (2026-12-11) by ADR-0012.** The semester milestones below were
+> replaced by a complete exam-preparation release (analytics, task types,
+> concept map, topics, drills, labs, materials). Kept for history.
+
 # Roadmap — HS 2026
 
 Governing constraint: **each interactive module should be live roughly one
@@ -26,7 +30,7 @@ is where the first interactive modules bite anyway.
 
 ## Milestones
 
-### M0 — Foundation + Document hub (week 1, immediately)
+### M0 — Foundation + Document hub (week 1, immediately) — **built 2026-09-14**
 
 The infrastructure that everything else assumes, plus the **single most
 important feature of the site**: the list of exercise-session slides.
@@ -44,12 +48,19 @@ important feature of the site**: the list of exercise-session slides.
   will open the slides list on their phone in the exercise session; treat
   phone-width as the primary viewport for M0 surfaces (CLAUDE.md,
   accessibility section).
-- CI: GitHub Actions running typecheck (`ng build`), `vitest run`, and lint
-  once a linter is approved (blocked on angular-eslint — open-questions).
-  Required status checks + branch protection on `main` (repo-admin action).
+- CI: GitHub Actions running typecheck (`ng build`), both test runners
+  (ADR-0011) and `prettier --check`; lint still blocked on angular-eslint
+  (open-questions). Required status checks + branch protection on `main`
+  remain a repo-admin action.
 - `PlatformService` and `ProgressStore` (localStorage impl) from day one —
   the isolation rules are cheap now and expensive later.
 - KaTeX integration behind `MathRenderer` (lazy-loaded).
+
+Status: everything above is implemented except the Cloudflare Pages project
+itself and branch protection, both of which need maintainer credentials or
+repo-admin rights (open-questions 7 and 8). The manifest ships empty — the
+first PDF lands through the weekly PR flow (README, "Publishing the week's
+slides").
 
 ### M1 — Definition Atlas (weeks 1–3, ship by end of week 2)
 

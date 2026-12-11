@@ -1,8 +1,11 @@
 # discpass.ch — Operating Manual
 
-discpass.ch is a learning platform for the ETH Zürich course *Diskrete Mathematik*
-(Maurer). It hosts course documents for exercise sessions and interactive tools
-that build genuine understanding of the material. Platform language is English.
+discpass.ch is an **exam-preparation** site for the ETH Zürich course *Diskrete
+Mathematik* (script: Maurer, HS24 edition; HS26 lecturer: Hofheinz), run by the
+TA Dario Patt (ADR-0012). It offers exam analytics, a task-type catalogue linked
+to past exams on VIS, a concept map of the script, generated drills, interactive
+labs, and session materials. Platform language is English. Always follow the
+script's notation (e.g. ρσ = first ρ then σ, ⟨G; ∗, ^, e⟩, ⪯, R_m(a), ρ*).
 
 ## The central principle: decidable correctness
 
@@ -76,6 +79,15 @@ swapped in later.
   current script edition.
 - Only upload/commit course documents the maintainer has the right to
   publish (own slides and materials). When in doubt, ask.
+- **Past exams (`exams/`) are never committed and never reproduced** — not a
+  task, not a number from a task. The site shows only metadata and links to
+  the VIS exam portal (ADR-0013).
+- **Exercise sheets are never committed.** They live in the gitignored
+  `public/sheets/hs26/` and ship only via a local deploy (ADR-0014).
+- `ta_slides/` is a raw drop folder (gitignored); only the maintainer's own
+  files are copied into `public/documents/hs26/`. Other TAs' slides and
+  official sheets in it are not published.
+- The About page discloses LLM use. Keep it accurate when that changes.
 - Do not invent mathematical content. The script is the single source of
   truth; where it is ambiguous, record the question in
   `docs/open-questions.md` instead of guessing.

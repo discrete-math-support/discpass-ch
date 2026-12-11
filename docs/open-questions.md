@@ -1,16 +1,38 @@
 # Open Questions & Recorded Assumptions
 
-Status: 2026-09-13. Items move out of here when answered (into an ADR or the
+Status: 2026-09-14. Items move out of here when answered (into an ADR or the
 relevant doc).
 
-## Needs an answer from the maintainer
+## Exam-prep release (2026-12-11) — needs the maintainer
+
+A. **VIS deep links.** Per-exam URLs on exams.vis.ethz.ch need an ETH login to
+   look up. Paste them into `src/content/exams/vis-links.ts`; until then all
+   links open the Diskrete Mathematik category page.
+B. **Review the exam classification** (`src/content/exams/exams.ts`) and the
+   task-type recipes. They were drafted with LLM assistance; point totals are
+   machine-checked, task types and gists are judgement calls.
+C. **Script edition.** The site cites the HS24 edition (DM24). If HS26 uses a
+   renumbered edition, the concept numbers must be updated.
+D. **Week 12/13 slides.** Week 12 in `ta_slides/` is Diego Strebel's deck, not
+   published. Week 13 slides are missing. Add your own when ready.
+E. **Exercise-sheet publication.** Sheets 1–13 and solutions 1–11 are deployed
+   (not committed), as requested. Confirm the course team is fine with them
+   being publicly reachable (they are marked noindex).
+F. **Exam date / format HS26.** Your slides say 3 h with 3 double-sided A4
+   pages of notes; the HS25 cover says six A4 pages. A countdown could be added
+   once the date is fixed.
+
+## Needs an answer from the maintainer (pre-December items)
 
 1. **Missing brief sections.** The project brief jumps §2→§5 and §7→§9;
    §3, §4, and §8 were never provided. Confirm nothing from the missing
    sections is lost (e.g. hosting constraints, contributor policy, naming).
 2. **angular-eslint.** Not yet approved. Without it the required "lint" CI
    gate and the mechanical kernel-purity boundary (ADR-0005) are blocked.
-   Decide before M0.
+   The CI workflow exists and passes without it (build + both test runners +
+   `prettier --check`); the lint step is a marked TODO in
+   `.github/workflows/ci.yml`. Still the highest-value open dependency
+   question.
 3. **HS26 lecture schedule.** The roadmap's chapter pacing is extrapolated
    from the HS24 script's proportions. Provide the actual HS26
    lecture/exercise calendar to pin milestone dates.
@@ -25,16 +47,22 @@ relevant doc).
    an example is load-bearing (e.g. a non-example of transitivity), not
    exhaustively.
 7. **Cloudflare Pages / DNS.** Assumed you own discpass.ch and a Cloudflare
-   account; deployment setup (project, build config) is an M0 task needing
-   your credentials/admin.
-8. **Branch protection.** Requires repo-admin action on GitHub (protect
-   `main`, require the three status checks, squash-only, delete-on-merge).
-   CI workflow files themselves were deferred to the next working session per
-   your instruction.
-9. **Privacy/analytics.** Assumed: no analytics, no tracking, no cookies
-   beyond localStorage in v1. Confirm — relevant later for the TA dashboard,
-   which will need an honest privacy note once attempt logs sync to a
-   server.
+   account. The repo side is done — build command `npm run build`, output
+   `dist/discpass-ch/browser`, SPA fallback in `public/_redirects`, headers in
+   `public/_headers` (README, Deployment). Creating the Pages project and
+   pointing DNS at it needs your credentials.
+8. **Branch protection.** Requires repo-admin action on GitHub: protect
+   `main`, require the `Typecheck, test, format` check from
+   `.github/workflows/ci.yml`, squash-only merges, delete head branches. The
+   workflow now exists; only the protection settings are outstanding.
+9. **`@types/node`.** `tools/` (the ADR-0010 manifest gate) uses `node:fs`,
+   so it runs but is not type-checked. Adding `@types/node` as a devDependency
+   would close that; it needs the usual dependency approval. Low urgency —
+   one small file.
+10. **Privacy/analytics.** Assumed: no analytics, no tracking, no cookies
+    beyond localStorage in v1. Confirm — relevant later for the TA dashboard,
+    which will need an honest privacy note once attempt logs sync to a
+    server.
 
 ## Ambiguities in the script (do not guess — resolve when authoring)
 
@@ -78,3 +106,13 @@ relevant doc).
   added Unfolding Trainer and prober modes (functions, posets/Hasse);
   Proof Skeleton Builder moved late (authoring risk); Broken Proof Gallery
   treated as a continuous authoring pipeline seeded by §2.2.2.
+- M0 implemented 2026-09-14: app shell, document hub over the typed manifest,
+  `PlatformService`, `ProgressStore` (localStorage), `MathRendererService` +
+  `<app-math>`, `Verdict` in `kernel/core`, CI workflow, Cloudflare Pages
+  static config. KaTeX 0.18.7 re-verified against the npm registry before
+  install (ADR-0007) and confirmed to emit MathML for the notation used.
+- Test runners split per ADR-0011 (plain vitest for pure code, the CLI for
+  components); `strictTemplates` turned on and `@kernel/*` / `@content/*`
+  path aliases added to `tsconfig.json`.
+- Site copy on the landing page describes the planned modules in roadmap
+  order. It is marketing-free and makes no claim the kernel cannot back.

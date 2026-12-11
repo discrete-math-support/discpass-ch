@@ -1,0 +1,124 @@
+@if (exam(); as e) {
+  <nav aria-label="Breadcrumb" class="mb-4 text-sm">
+    <a routerLink="/exams" class="link">Exam analytics</a> / {{ e.id }}
+  </nav>
+  <header class="mb-6">
+    <p class="eyebrow">
+      {{ e.session === 'winter' ? 'Winter session' : 'Summer session (resit)' }} ·
+      {{ format(e.date) }} · Prof. {{ e.lecturer }}
+    </p>
+    <h1 class="page-title mt-1">{{ e.id }} — {{ total() }} points</h1>
+    <p class="lead mt-3">
+      Structure and classification of this exam. The task texts themselves are on the
+      <app-vis-link [exam]="e.id" label="VIS exam portal" /> (ETH login), together with community
+      solutions.
+    </p>
+    <ul class="mt-4 flex flex-wrap gap-2" aria-label="Points per chapter">
+      @for (s of shares(); track s.chapter) {
+        <li class="flex items-center gap-1">
+          <app-chapter-chip [n]="s.chapter" /><span class="text-sm text-muted"
+            >{{ s.points }}p · {{ s.percent.toFixed(0) }}%</span
+          >
+        </li>
+      }
+    </ul>
+    @if (modes(); as m) {
+      <p class="mt-3 text-sm text-muted">
+        Short questions {{ m.short.toFixed(0) }}% · proofs {{ m.prove.toFixed(0) }}% · computations
+        {{ m.compute.toFixed(0) }}% · constructions {{ m.construct.toFixed(0) }}%
+      </p>
+    }
+  </header>
+
+  @for (task of e.tasks; track task.n) {
+    <section class="mb-8" [attr.aria-labelledby]="'task-' + task.n">
+      <h2
+        [id]="'task-' + task.n"
+        class="mb-3 flex flex-wrap items-center gap-3 font-serif text-xl font-semibold text-ink"
+      >
+        Task {{ task.n }}: {{ task.title }}
+        <span class="text-base font-normal text-muted">{{ task.points }} points</span>
+        <app-chapter-chip [n]="chapterOf(task.title)" [compact]="true" />
+      </h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Parts of task
+            {{
+              task.n
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Part</th>
+              <th scope="col" class="num">Points</th>
+              <th scope="col">Difficulty</th>
+              <th scope="col">What it is about</th>
+              <th scope="col">Task types</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (part of task.parts; track part.label) {
+              <tr>
+                <th scope="row" class="mono">{{ part.label }})</th>
+                <td class="num">{{ part.points }}</td>
+                <td>
+                  <span [attr.aria-label]="part.stars + ' star' + (part.stars === 1 ? '' : 's')">{{
+                    starText(part.stars)
+                  }}</span>
+                  @if (part.stars === 0) {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
+                <td>
+                  {{ part.gist }}
+                  @if (part.items.length > 0) {
+                    <ol class="mt-1 list-decimal pl-5 text-muted">
+                      @for (item of part.items; track item.n) {
+                        <li>
+                          <a class="link" [routerLink]="['/tasks', item.type]"
+                            ><app-rich-text [text]="typeTitle(item.type)"
+                          /></a>
+                          · {{ +item.points.toFixed(2) }}p
+                        </li>
+                      }
+                    </ol>
+                  }
+                </td>
+                <td>
+                  @if (part.items.length === 0) {
+                    <ul class="flex flex-col gap-1">
+                      @for (t of part.types; track t) {
+                        <li>
+                          <a class="link" [routerLink]="['/tasks', t]"
+                            ><app-rich-text [text]="typeTitle(t)"
+                          /></a>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <span class="text-muted">see list</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <nav aria-label="Other exams" class="mt-10 flex justify-between gap-4 text-sm">
+    @if (prev(); as p) {
+      <a class="link" [routerLink]="['/exams', p.id]">← {{ p.id }}</a>
+    } @else {
+      <span></span>
+    }
+    @if (next(); as n) {
+      <a class="link" [routerLink]="['/exams', n.id]">{{ n.id }} →</a>
+    }
+  </nav>
+} @else {
+  <h1 class="page-title">Unknown exam</h1>
+  <p class="mt-3"><a routerLink="/exams" class="link">Back to all exams</a></p>
+}

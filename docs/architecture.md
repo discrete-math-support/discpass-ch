@@ -56,20 +56,24 @@ src/
     documents.ts           # manifest of files in public/documents/
   app/
     app.ts, app.config.ts, app.routes.ts
-    services/              # PlatformService, ProgressStore, MathRenderer
-    ui/                    # shared presentational components
+    services/              # platform, progress store, math renderer
+    ui/                    # shared presentational components (math, format)
     features/              # one folder per lazy route
-      atlas/
-      prober/
-      algebra-lab/
-      logic-lab/
-      proofs/
+      home/
       documents/
+      atlas/               # planned
+      prober/              # planned
+      algebra-lab/         # planned
+      logic-lab/           # planned
+      proofs/              # planned
 public/
-  documents/               # committed course documents (slides, sheets)
+  documents/hs26/          # committed course documents (slides, notes)
+  _redirects, _headers     # Cloudflare Pages: SPA fallback, headers
+tools/                     # repo-level checks that touch the filesystem
 docs/
   architecture.md, roadmap.md, content-inventory.md, open-questions.md
   decisions/               # ADRs
+.github/workflows/ci.yml
 ```
 
 Path aliases in `tsconfig.json`: `@kernel/* → src/kernel/*`,
@@ -231,9 +235,13 @@ interface ProgressStore {
 ## Rendering
 
 - **Math**: KaTeX (ADR-0007), lazy-loaded so it stays out of the initial
-  bundle (relevant: 500 kB initial-budget warning in `angular.json`). Rendered
-  through one `MathRenderer` service / directive; MathML output enabled for
-  screen readers (WCAG AA requirement). All LaTeX strings are authored in the
+  bundle (relevant: 500 kB initial-budget warning in `angular.json`). The
+  library arrives through a dynamic `import()`, its stylesheet through a
+  `<link>` injected on first use by `PlatformService`; the CSS and the `.woff2`
+  faces are copied out of `node_modules` into `katex/` by the build's asset
+  globs. Rendered through one `MathRendererService`, consumed by the
+  `<app-math>` component; MathML output enabled for screen readers (WCAG AA
+  requirement). All LaTeX strings are authored in the
   repo — no user-supplied LaTeX in v1, so KaTeX's `trust` stays off and
   `throwOnError: false` guards content typos.
 - **Graphs** (concept graph, Hasse diagrams, subgroup lattices): hand-rolled
@@ -253,12 +261,22 @@ interface ProgressStore {
 
 ## Testing & CI
 
-- Kernel + content validation: plain `vitest run` (fast, no browser).
-- Components: `ng test` (`@angular/build:unit-test`, vitest + jsdom).
-- CI (GitHub Actions, to be added — see roadmap): typecheck (`ng build`),
-  lint (**blocked**: no linter installed yet; angular-eslint pending
-  approval — see open-questions), `vitest run`. All three are required status
-  checks on PRs to protected `main`.
+Two runners, deliberately separated (ADR-0011):
+
+- `npm run test:kernel` → plain `vitest run` over `src/kernel/**`,
+  `src/content/**` and `tools/**`. Node environment, no Angular, no DOM.
+- `npm test` → `ng test --watch=false` (`@angular/build:unit-test`, vitest +
+  jsdom) over `src/**/*.spec.ts` for component specs.
+- `tools/` holds repo-level checks that touch the filesystem — currently the
+  ADR-0010 gate asserting manifest ↔ committed files in both directions. It
+  lives outside `src/` so it never reaches a browser bundle.
+
+CI (`.github/workflows/ci.yml`) runs, on every PR to `main` and every push to
+it: `npm ci`, `npm run build` (the typecheck gate), `npm run test:kernel`,
+`npm test`, `npm run format:check`. Lint is **still missing**: angular-eslint
+is not approved yet (open-questions), so the kernel-purity boundary of
+ADR-0005 is enforced by review. Making these required status checks on a
+protected `main` is a repo-admin action.
 
 ## Non-goals for v1
 
