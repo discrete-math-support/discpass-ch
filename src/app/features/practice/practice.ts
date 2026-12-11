@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CHAPTERS } from '@content/course';
 import { TASK_TYPE_BY_ID } from '@content/exams/task-types';
 import { DRILLS, makeExercise, type Exercise, type Feedback } from '@kernel/drills';
+import { TASK_GENERATORS } from '@kernel/tasks';
 import { ChapterChip } from '../../ui/chapter-chip/chapter-chip';
 import { MathTex } from '../../ui/math/math';
 import { RichText } from '../../ui/rich-text/rich-text';
@@ -29,6 +30,7 @@ export class Practice {
 
   private readonly router = inject(Router);
   protected readonly drills = DRILLS;
+  protected readonly generators = TASK_GENERATORS;
   protected readonly chapters = CHAPTERS;
 
   protected readonly current = signal<Exercise | undefined>(undefined);
@@ -117,6 +119,14 @@ export class Practice {
       this.feedback.set({ correct: false, message: `Answer: ${ex.answer}` });
     }
     this.showSolution.set(true);
+  }
+
+  protected openTask(id: string): void {
+    void this.router.navigate(['/practice/tasks', id], { queryParams: { seed: freshSeed() } });
+  }
+
+  protected generatorsOf(chapter: number) {
+    return TASK_GENERATORS.filter((g) => g.chapter === chapter);
   }
 
   protected drillsOf(chapter: number) {

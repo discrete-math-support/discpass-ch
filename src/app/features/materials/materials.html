@@ -48,8 +48,8 @@
   <section aria-labelledby="sheets-title">
     <h2 id="sheets-title" class="section-title mt-0">Exercise sheets HS26</h2>
     <p class="mb-3 text-sm text-muted">
-      Official sheets and master solutions of the course (Prof. Hofheinz and team). Solutions for
-      the last two sheets are not published yet.
+      Official exercise sheets of the course (Prof. Hofheinz and team). Master solutions are only
+      available through the official course channels.
     </p>
     <div class="table-wrap">
       <table class="data-table">
@@ -76,15 +76,9 @@
                 </p>
               </td>
               <td class="whitespace-nowrap">
-                <a class="link" [href]="sheetFile(s.n, 'exercise')" target="_blank" rel="noopener"
+                <a class="link" [href]="sheetFile(s.n)" target="_blank" rel="noopener"
                   >Sheet<span class="sr-only"> {{ s.n }}</span></a
                 >
-                @if (s.hasSolution) {
-                  ·
-                  <a class="link" [href]="sheetFile(s.n, 'solution')" target="_blank" rel="noopener"
-                    >Solution<span class="sr-only"> {{ s.n }}</span></a
-                  >
-                }
               </td>
             </tr>
           }

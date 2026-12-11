@@ -9,15 +9,19 @@ A. **VIS deep links.** Per-exam URLs on exams.vis.ethz.ch need an ETH login to
    look up. Paste them into `src/content/exams/vis-links.ts`; until then all
    links open the Diskrete Mathematik category page.
 B. **Review the exam classification** (`src/content/exams/exams.ts`) and the
-   task-type recipes. They were drafted with LLM assistance; point totals are
-   machine-checked, task types and gists are judgement calls.
+   task-type recipes. Point totals are machine-checked; task types and gists
+   are judgement calls.
 C. **Script edition.** The site cites the HS24 edition (DM24). If HS26 uses a
    renumbered edition, the concept numbers must be updated.
 D. **Week 12/13 slides.** Week 12 in `ta_slides/` is Diego Strebel's deck, not
    published. Week 13 slides are missing. Add your own when ready.
-E. **Exercise-sheet publication.** Sheets 1–13 and solutions 1–11 are deployed
-   (not committed), as requested. Confirm the course team is fine with them
-   being publicly reachable (they are marked noindex).
+E. **Exercise-sheet publication.** Sheets 1–13 are deployed (not committed);
+   master solutions are never published (the deploy script refuses them).
+   Confirm the course team is fine with the sheets being publicly reachable
+   (they are marked noindex).
+G. **Photos of lecturers in slides.** Some session slides contain pictures or
+   memes of the professor. Decide per deck whether to publish, crop, or ask
+   first (see the hosting/launch notes).
 F. **Exam date / format HS26.** Your slides say 3 h with 3 double-sided A4
    pages of notes; the HS25 cover says six A4 pages. A countdown could be added
    once the date is fixed.

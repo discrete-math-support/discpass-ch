@@ -122,19 +122,17 @@
             <th scope="col">About</th>
             <th scope="col" class="num">Points</th>
             <th scope="col">Difficulty</th>
-            <th scope="col">Exam</th>
           </tr>
         </thead>
         <tbody>
           @for (o of occurrences(); track o.ref) {
             <tr>
               <th scope="row" class="mono whitespace-nowrap">
-                <a class="link" [routerLink]="['/exams', o.exam]">{{ o.ref }}</a>
+                <app-vis-link [exam]="o.exam" [label]="o.ref" />
               </th>
               <td>{{ o.gist }}</td>
               <td class="num">{{ +o.points.toFixed(1) }}</td>
               <td>{{ stars(o.stars) }}</td>
-              <td><app-vis-link [exam]="o.exam" label="VIS" /></td>
             </tr>
           }
         </tbody>

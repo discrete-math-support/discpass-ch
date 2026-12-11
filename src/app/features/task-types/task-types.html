@@ -86,7 +86,9 @@
       <p class="mt-auto flex flex-wrap gap-1.5 pt-1 text-xs">
         <span class="sr-only">Recent occurrences:</span>
         @for (o of recent(s.type.id); track o.ref) {
-          <a class="chip mono" [routerLink]="['/exams', o.exam]">{{ o.ref }}</a>
+          <a class="chip mono" [href]="vis(o.exam)" target="_blank" rel="noopener noreferrer"
+            >{{ o.ref }}<span class="sr-only"> (VIS exam portal, new tab)</span></a
+          >
         }
       </p>
     </li>

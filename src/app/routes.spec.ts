@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { EXAMS } from '@content/exams/exams';
 import { TASK_TYPES } from '@content/exams/task-types';
 import { LABS } from '@content/labs';
 import { DRILLS } from '@kernel/drills';
+import { TASK_GENERATORS } from '@kernel/tasks';
 import { routes } from './app.routes';
 import { LocalStorageProgressStore } from './services/local-storage-progress-store.service';
 import { PROGRESS_STORE } from './services/progress-store';
@@ -13,7 +13,6 @@ import { PROGRESS_STORE } from './services/progress-store';
 const URLS = [
   '/',
   '/exams',
-  ...EXAMS.map((e) => `/exams/${e.id}`),
   '/tasks',
   ...TASK_TYPES.map((t) => `/tasks/${t.id}`),
   '/map',
@@ -23,6 +22,8 @@ const URLS = [
   '/topics/6.5',
   '/practice',
   ...DRILLS.map((d) => `/practice?drill=${d.id}&seed=3`),
+  ...TASK_GENERATORS.map((g) => `/practice/tasks/${g.id}?seed=5`),
+  '/exams/HS25',
   '/labs',
   ...LABS.map((l) => `/labs/${l.id}`),
   '/materials',

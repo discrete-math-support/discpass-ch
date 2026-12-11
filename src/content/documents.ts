@@ -247,12 +247,12 @@ function compareDesc(a: string, b: string): number {
  * Official exercise sheets of the current term. They are NOT committed (the
  * maintainer may not redistribute them via git); they live in the gitignored
  * folder `public/sheets/hs26/` and are only published by a local deploy.
+ * Master solutions are never published on this site.
  */
 export interface ExerciseSheet {
   readonly n: number;
   readonly topics: string;
   readonly covers: readonly string[];
-  readonly hasSolution: boolean;
 }
 
 export const SHEET_ROOT = 'sheets/hs26/' as const;
@@ -262,62 +262,54 @@ export const EXERCISE_SHEETS: readonly ExerciseSheet[] = [
     n: 1,
     topics: 'Proofs, propositional logic, function tables',
     covers: ['2.2', '2.3'],
-    hasSolution: true,
   },
   {
     n: 2,
     topics: 'Logical consequence, satisfiability, quantifiers',
     covers: ['2.3', '2.4'],
-    hasSolution: true,
   },
-  { n: 3, topics: 'Predicate logic, proof patterns', covers: ['2.4', '2.6'], hasSolution: true },
-  { n: 4, topics: 'Pigeonhole, sets, power sets', covers: ['2.6', '3.2'], hasSolution: true },
-  { n: 5, topics: 'Relations, equivalence relations', covers: ['3.3', '3.4'], hasSolution: true },
+  { n: 3, topics: 'Predicate logic, proof patterns', covers: ['2.4', '2.6'] },
+  { n: 4, topics: 'Pigeonhole, sets, power sets', covers: ['2.6', '3.2'] },
+  { n: 5, topics: 'Relations, equivalence relations', covers: ['3.3', '3.4'] },
   {
     n: 6,
     topics: 'Partial orders, Hasse diagrams, lexicographic order, uncountability',
     covers: ['3.5', '3.6', '3.7'],
-    hasSolution: true,
   },
   {
     n: 7,
     topics: 'gcd, congruences, modular arithmetic, CRT',
     covers: ['4.2', '4.5'],
-    hasSolution: true,
   },
-  { n: 8, topics: 'Groups, homomorphisms, conjugacy', covers: ['5.2', '5.3'], hasSolution: true },
+  { n: 8, topics: 'Groups, homomorphisms, conjugacy', covers: ['5.2', '5.3'] },
   {
     n: 9,
     topics: 'Diffie–Hellman, ℤ*ₘ, RSA, rings',
     covers: ['4.6', '5.3', '5.4', '5.5'],
-    hasSolution: true,
   },
   {
     n: 10,
     topics: 'Polynomials over fields, F[x]ₘ₍ₓ₎, secret sharing',
     covers: ['5.6', '5.7', '5.8'],
-    hasSolution: true,
   },
   {
     n: 11,
     topics: 'Error-correcting codes, proof systems',
     covers: ['5.9', '6.2'],
-    hasSolution: true,
   },
   {
     n: 12,
     topics: 'CNF/DNF, free variables, interpretations',
     covers: ['6.5', '6.6'],
-    hasSolution: false,
   },
   {
     n: 13,
     topics: 'Tautologies, prenex form, calculi, resolution',
     covers: ['6.4', '6.5', '6.6'],
-    hasSolution: false,
   },
 ];
 
-export function sheetFile(n: number, kind: 'exercise' | 'solution'): string {
-  return `${SHEET_ROOT}${kind}-${String(n).padStart(2, '0')}.pdf`;
+/** Only the sheets themselves are published, never the master solutions. */
+export function sheetFile(n: number): string {
+  return `${SHEET_ROOT}exercise-${String(n).padStart(2, '0')}.pdf`;
 }

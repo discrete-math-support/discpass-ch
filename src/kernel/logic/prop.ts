@@ -441,3 +441,148 @@ export function refute(
   }
   return undefined;
 }
+
+// ─────────────────── Equivalence transformations (§6.5.3) ───────────────────
+
+export interface TransformStep {
+  readonly formula: Formula;
+  /** Which equivalences justify the step (Lemma 6.1 numbering). */
+  readonly why: string;
+}
+
+const not = (f: Formula): Formula => ({ kind: 'not', f });
+const bin = (kind: 'and' | 'or' | 'imp' | 'iff', l: Formula, r: Formula): Formula => ({
+  kind,
+  l,
+  r,
+});
+
+/** Replaces F → G by ¬F ∨ G and F ↔ G by (¬F ∨ G) ∧ (F ∨ ¬G). */
+export function eliminateArrows(f: Formula): Formula {
+  switch (f.kind) {
+    case 'atom':
+    case 'const':
+      return f;
+    case 'not':
+      return not(eliminateArrows(f.f));
+    case 'imp':
+      return bin('or', not(eliminateArrows(f.l)), eliminateArrows(f.r));
+    case 'iff': {
+      const l = eliminateArrows(f.l);
+      const r = eliminateArrows(f.r);
+      return bin('and', bin('or', not(l), r), bin('or', l, not(r)));
+    }
+    default:
+      return bin(f.kind, eliminateArrows(f.l), eliminateArrows(f.r));
+  }
+}
+
+/** Pushes negations to the atoms (de Morgan, double negation); expects no → / ↔. */
+export function negationNormalForm(f: Formula): Formula {
+  switch (f.kind) {
+    case 'atom':
+    case 'const':
+      return f;
+    case 'not': {
+      const g = f.f;
+      if (g.kind === 'atom') return f;
+      if (g.kind === 'const') return { kind: 'const', value: !g.value };
+      if (g.kind === 'not') return negationNormalForm(g.f);
+      if (g.kind === 'and')
+        return bin('or', negationNormalForm(not(g.l)), negationNormalForm(not(g.r)));
+      if (g.kind === 'or')
+        return bin('and', negationNormalForm(not(g.l)), negationNormalForm(not(g.r)));
+      return negationNormalForm(not(eliminateArrows(g)));
+    }
+    case 'imp':
+    case 'iff':
+      return negationNormalForm(eliminateArrows(f));
+    default:
+      return bin(f.kind, negationNormalForm(f.l), negationNormalForm(f.r));
+  }
+}
+
+/** Distributes ∨ over ∧ (Lemma 6.1 6)); expects negation normal form. */
+export function distributeOr(f: Formula): Formula {
+  if (f.kind === 'and') return bin('and', distributeOr(f.l), distributeOr(f.r));
+  if (f.kind !== 'or') return f;
+  const l = distributeOr(f.l);
+  const r = distributeOr(f.r);
+  if (l.kind === 'and') return distributeOr(bin('and', bin('or', l.l, r), bin('or', l.r, r)));
+  if (r.kind === 'and') return distributeOr(bin('and', bin('or', l, r.l), bin('or', l, r.r)));
+  return bin('or', l, r);
+}
+
+const formulaKey = (f: Formula): string => toTex(f);
+
+/** Rebuilds a CNF from clauses (each a list of literal formulas). */
+function cnfFromLiterals(clauses: readonly (readonly Formula[])[]): Formula {
+  const clauseFormula = (c: readonly Formula[]) => c.reduce((acc, l) => bin('or', acc, l));
+  if (clauses.length === 0) return { kind: 'const', value: true };
+  return clauses.map(clauseFormula).reduce((acc, c) => bin('and', acc, c));
+}
+
+/**
+ * CNF by equivalence transformations, as a list of intermediate formulas:
+ * eliminate → / ↔, push negations inwards, distribute, then tidy up
+ * (duplicate literals, tautological and duplicate clauses). Steps that do
+ * not change the formula are omitted.
+ */
+export function cnfSteps(f: Formula): TransformStep[] {
+  const steps: TransformStep[] = [{ formula: f, why: '' }];
+  const push = (g: Formula, why: string) => {
+    if (formulaKey(g) !== formulaKey(steps[steps.length - 1].formula))
+      steps.push({ formula: g, why });
+  };
+  const a = eliminateArrows(f);
+  push(
+    a,
+    '$F \\rightarrow G \\equiv \\neg F \\vee G$' +
+      (hasIff(f)
+        ? ', $F \\leftrightarrow G \\equiv (\\neg F \\vee G) \\wedge (F \\vee \\neg G)$'
+        : ''),
+  );
+  const b = negationNormalForm(a);
+  push(b, 'de Morgan and double negation (Lemma 6.1 8), 7))');
+  const c = distributeOr(b);
+  push(c, 'distributive law (Lemma 6.1 6))');
+  const tidy = tidyCnf(c);
+  push(tidy, 'idempotence; drop clauses containing $F \\vee \\neg F$ (Lemma 6.1 1), 9), 11))');
+  return steps;
+}
+
+function hasIff(f: Formula): boolean {
+  if (f.kind === 'iff') return true;
+  if (f.kind === 'not') return hasIff(f.f);
+  if (f.kind === 'atom' || f.kind === 'const') return false;
+  return hasIff(f.l) || hasIff(f.r);
+}
+
+/** Removes duplicate literals, tautological clauses and duplicate clauses. */
+export function tidyCnf(f: Formula): Formula {
+  const cnf = asCnf(f);
+  if (!cnf) return f;
+  const seen = new Set<string>();
+  const out: Formula[][] = [];
+  for (const c of cnf) {
+    const lits = clause(c.map((l) => (l.negated ? `¬${l.atom}` : l.atom)));
+    if (lits.some((l) => lits.includes(negateLiteral(l)))) continue;
+    const k = clauseKey(lits);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(
+      lits.map((l) =>
+        l.startsWith('¬') ? not({ kind: 'atom', name: l.slice(1) }) : { kind: 'atom', name: l },
+      ),
+    );
+  }
+  return cnfFromLiterals(out);
+}
+
+/** The clause set of any formula, via `cnfSteps` (tautological clauses dropped). */
+export function clauseSetOf(f: Formula): Clause[] {
+  const steps = cnfSteps(f);
+  const last = steps[steps.length - 1].formula;
+  if (last.kind === 'const') return [];
+  return clausesOf(last) ?? [];
+}

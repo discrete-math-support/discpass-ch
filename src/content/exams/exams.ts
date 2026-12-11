@@ -4,8 +4,8 @@
  *
  * Only metadata lives here: points, difficulty stars, task types and a short
  * *gist written in our own words*. No exam text is reproduced — the exams
- * themselves stay on the VIS exam portal (see `vis-links.ts`). The PDFs used
- * for the classification are kept out of the repository.
+ * themselves stay on the VIS exam portal (see `vis-links.ts`) and are not part
+ * of this repository.
  *
  * Conventions:
  * - `P(label, points, stars, mode, types, gist)` — a regular part;

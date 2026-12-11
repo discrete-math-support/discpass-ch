@@ -117,19 +117,9 @@
             <ul class="mt-2 flex flex-col gap-1 text-sm">
               @for (s of sheets(); track s.n) {
                 <li>
-                  <a class="link" [href]="sheetFile(s.n, 'exercise')" target="_blank" rel="noopener"
+                  <a class="link" [href]="sheetFile(s.n)" target="_blank" rel="noopener"
                     >Sheet {{ s.n }}</a
                   >
-                  @if (s.hasSolution) {
-                    ·
-                    <a
-                      class="link"
-                      [href]="sheetFile(s.n, 'solution')"
-                      target="_blank"
-                      rel="noopener"
-                      >solution</a
-                    >
-                  }
                 </li>
               }
             </ul>

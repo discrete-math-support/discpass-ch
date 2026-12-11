@@ -1,3 +1,4 @@
+import { visUrl } from '@content/exams/vis-links';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CHAPTERS } from '@content/course';
@@ -69,4 +70,8 @@ export class TaskTypes {
     2: 'Shaky',
     3: 'Confident',
   };
+
+  protected vis(exam: string): string {
+    return visUrl(exam);
+  }
 }

@@ -223,9 +223,6 @@
         }
       </ul>
       <p class="mt-2 flex flex-wrap gap-4">
-        <a class="link" [routerLink]="['/exams', selected().id]"
-          >Breakdown of {{ selected().id }}</a
-        >
         <app-vis-link [exam]="selected().id" [label]="'Open ' + selected().id + ' on VIS'" />
       </p>
     </div>
@@ -359,7 +356,7 @@
           <th scope="col" class="min-w-[12rem]">Task type</th>
           @for (e of exams; track e.id) {
             <th scope="col" class="num px-1">
-              <a class="link" [routerLink]="['/exams', e.id]">{{ e.id }}</a>
+              {{ e.id }}
             </th>
           }
         </tr>
@@ -402,11 +399,7 @@
     @for (e of exams.slice().reverse(); track e.id) {
       <li class="card flex flex-col gap-1">
         <p class="flex items-baseline justify-between">
-          <a
-            class="text-lg font-semibold text-ink no-underline hover:text-brand"
-            [routerLink]="['/exams', e.id]"
-            >{{ e.id }}</a
-          >
+          <span class="text-lg font-semibold text-ink">{{ e.id }}</span>
           <span class="text-sm text-muted">{{ total(e) }} points</span>
         </p>
         <p class="text-sm text-muted">
@@ -414,8 +407,7 @@
           {{ format(e.date) }} · Prof. {{ e.lecturer }}
         </p>
         <p class="mt-1 flex gap-4 text-sm">
-          <a class="link" [routerLink]="['/exams', e.id]">Breakdown</a
-          ><app-vis-link [exam]="e.id" label="VIS portal" />
+          <app-vis-link [exam]="e.id" [label]="'Open ' + e.id + ' on VIS'" />
         </p>
       </li>
     }

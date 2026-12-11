@@ -14,14 +14,14 @@ Decisions live in [`docs/decisions/`](docs/decisions), open items in
 | Route | What it is |
 |---|---|
 | `/exams` | Exam analytics: points per chapter, chapter mix per exam, Maurer vs. Hofheinz, task types ranked by points, heat map, all exams |
-| `/exams/:id` | Breakdown of one exam (parts, points, stars, task types) with a link to VIS |
 | `/tasks`, `/tasks/:id` | 50 recurring task types: recipe, pitfalls, script results, every past occurrence ("HS25 T2b") → VIS; self-rating |
-| `/map` | Concept map of all 262 numbered definitions/results with prerequisite edges and exam heat |
+| `/map` | Concept map of all 262 numbered definitions/results by section, exam weight, and a neighbourhood graph of prerequisites |
 | `/topics`, `/topics/:id` | One page per script section: exam occurrences, concepts, slides, sheets, labs |
-| `/practice` | 19 drills of generated short questions, checked by the kernel, with worked solutions |
+| `/practice` | 13 generators of full exam-style tasks with computed worked solutions (not graded), and 19 drills of short questions checked by the kernel |
+| `/practice/tasks/:id?seed=` | One generated task, reproducible from its seed |
 | `/labs/:id` | Sets, relations, countability, number theory, groups, fields/codes, propositional logic (incl. resolution builder), predicate logic |
 | `/materials` | Session slides (committed) and HS26 exercise sheets (not committed) |
-| `/about` | Responsibility, LLM-use transparency, sources, privacy |
+| `/about` | Responsibility, disclaimer, AI-use transparency, sources, privacy |
 
 ## Content rules (short version)
 
@@ -41,8 +41,9 @@ Decisions live in [`docs/decisions/`](docs/decisions), open items in
 2. Add one entry to `COURSE_DOCUMENTS` in `src/content/documents.ts`.
 3. Tests check manifest ↔ files in both directions.
 
-Exercise sheets: copy them to `public/sheets/hs26/exercise-NN.pdf` /
-`solution-NN.pdf` (gitignored) and flip `hasSolution` in `EXERCISE_SHEETS`.
+Exercise sheets: copy them to `public/sheets/hs26/exercise-NN.pdf` (gitignored).
+Master solutions are never published; `npm run deploy` refuses to run if any
+other file is in that folder.
 
 ## Development
 

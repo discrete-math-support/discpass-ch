@@ -1,15 +1,4 @@
-import {
-  afterNextRender,
-  Component,
-  computed,
-  effect,
-  ElementRef,
-  inject,
-  Injector,
-  input,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   ancestorsOf,
@@ -20,39 +9,167 @@ import {
   descendantsOf,
   TOPICS,
 } from '@content/course';
-import { computeLayout, NODE_H, NODE_W } from '@content/course/map-layout';
 import type { Concept } from '@content/course/model';
 import { conceptRelevance, topicRelevance, typeStats } from '@content/exams/analytics';
 import { ChapterChip } from '../../ui/chapter-chip/chapter-chip';
 import { RichText } from '../../ui/rich-text/rich-text';
 
-type View = 'map' | 'outline';
+type NodeState = 'selected' | 'ancestor' | 'descendant' | 'dim' | 'normal';
+
+interface GraphNode {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly label: string;
+  readonly chapter: number;
+  readonly kind: Concept['kind'];
+}
+
+const COL_X = [36, 116, 196, 276];
+const ROW_H = 32;
+const CAP = 7;
 
 @Component({
   selector: 'app-concept-map',
   imports: [RouterLink, ChapterChip, RichText],
   templateUrl: './concept-map.html',
+  styles: `
+    .map-wide {
+      width: min(calc(100vw - 2rem), 96rem);
+      margin-left: calc((100% - min(calc(100vw - 2rem), 96rem)) / 2);
+    }
+    .map-columns {
+      columns: 14.5rem;
+      column-gap: 1rem;
+    }
+    .map-chapter {
+      break-inside: avoid;
+      break-after: avoid;
+      border-top: 4px solid var(--chapter);
+      padding-top: 0.4rem;
+      margin-bottom: 0.6rem;
+    }
+    .map-topic {
+      break-inside: avoid;
+      margin-bottom: 0.75rem;
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--chapter);
+      border-radius: 0.75rem;
+      background: var(--surface);
+      padding: 0.6rem 0.7rem 0.7rem;
+    }
+    .map-topic + .map-chapter {
+      margin-top: 1.25rem;
+    }
+    .concept-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 26px;
+      padding: 0 0.42rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      border: 1.5px solid var(--chapter);
+      border-radius: 0.375rem;
+      background: var(--surface);
+      color: var(--ink);
+      transition: opacity 120ms;
+    }
+    .concept-chip[data-kind='definition'] {
+      border-radius: 999px;
+      background: color-mix(in oklab, var(--chapter) 18%, var(--surface));
+    }
+    .concept-chip[data-state='selected'] {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper);
+    }
+    .concept-chip[data-state='ancestor'] {
+      box-shadow: 0 0 0 2.5px var(--ch4);
+    }
+    .concept-chip[data-state='descendant'] {
+      box-shadow: 0 0 0 2.5px var(--ch3);
+    }
+    .concept-chip[data-state='dim'] {
+      opacity: 0.35;
+    }
+    .concept-chip:hover {
+      border-color: var(--ink);
+    }
+    .concept-chip:focus-visible,
+    .graph-node:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+    .heat-dot {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--seq-5);
+    }
+    .chip-demo {
+      display: inline-block;
+      width: 22px;
+      height: 13px;
+      border: 1.5px solid var(--muted);
+      background: color-mix(in oklab, var(--muted) 18%, var(--surface));
+    }
+    .detail-panel {
+      border: 1px solid var(--line);
+      border-radius: 0.75rem;
+      background: var(--surface);
+      padding: 1rem;
+    }
+    @media (max-width: 1023.98px) {
+      .detail-panel {
+        display: none;
+      }
+      .detail-panel.is-open {
+        display: block;
+        position: fixed;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: 40;
+        max-height: 62vh;
+        overflow-y: auto;
+        border-radius: 1rem 1rem 0 0;
+        box-shadow: 0 -12px 32px rgb(0 0 0 / 0.18);
+      }
+    }
+    @media (min-width: 1024px) {
+      .detail-panel {
+        position: sticky;
+        top: 5rem;
+        max-height: calc(100vh - 6rem);
+        overflow-y: auto;
+      }
+    }
+  `,
 })
 export class ConceptMap {
   /** `?c=def-3.23` selects a concept. */
   readonly c = input<string>();
   private readonly router = inject(Router);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
 
-  protected readonly layout = computeLayout();
   protected readonly concepts = CONCEPTS;
-  protected readonly chapters = CHAPTERS;
   protected readonly chapterByN = CHAPTER_BY_N;
-  protected readonly nodeW = NODE_W;
-  protected readonly nodeH = NODE_H;
-  protected readonly relevance = conceptRelevance();
-  protected readonly topicHeat = topicRelevance();
-  protected readonly maxTopicHeat = Math.max(...this.topicHeat.values());
+  private readonly relevance = conceptRelevance();
+  private readonly topicHeat = topicRelevance();
+  private readonly maxTopicHeat = Math.max(...this.topicHeat.values());
+  private readonly maxConceptHeat = Math.max(...this.relevance.values());
   private readonly stats = typeStats();
 
-  protected readonly view = signal<View>('map');
-  protected readonly zoom = signal(1);
+  /** Chapters with their topics (only topics that have numbered concepts). */
+  protected readonly groups = CHAPTERS.map((ch) => ({
+    ch,
+    topics: TOPICS.filter((t) => t.chapter === ch.n && t.concepts.length > 0).map((t) => ({
+      ...t,
+      heat: (this.topicHeat.get(t.id) ?? 0) / this.maxTopicHeat,
+    })),
+  }));
+
   protected readonly heat = signal(true);
   protected readonly query = signal('');
   protected readonly selectedId = signal<string | undefined>(undefined);
@@ -68,37 +185,12 @@ export class ConceptMap {
     const id = this.selectedId();
     return id ? CONCEPT_BY_ID.get(id) : undefined;
   });
-  protected readonly ancestors = computed(
+  private readonly ancestors = computed(
     () => new Set(this.selectedId() ? ancestorsOf(this.selectedId() as string) : []),
   );
-  protected readonly descendants = computed(
+  private readonly descendants = computed(
     () => new Set(this.selectedId() ? descendantsOf(this.selectedId() as string) : []),
   );
-
-  protected readonly edges = computed(() => {
-    const sel = this.selected();
-    if (!sel) return [];
-    const L = this.layout.nodes;
-    const mk = (from: string, to: string, kind: 'dep' | 'use') => {
-      const a = L.get(from);
-      const b = L.get(to);
-      if (!a || !b) return undefined;
-      const x1 = a.x + NODE_W / 2,
-        y1 = a.y + NODE_H / 2,
-        x2 = b.x + NODE_W / 2,
-        y2 = b.y + NODE_H / 2;
-      const dx = Math.abs(x2 - x1);
-      const bend = Math.max(30, dx * 0.35);
-      return {
-        d: `M${x1},${y1} C${x1 + (x2 >= x1 ? bend : -bend) * 0.3},${y1 - bend * 0.4} ${x2 - (x2 >= x1 ? bend : -bend) * 0.3},${y2 - bend * 0.4} ${x2},${y2}`,
-        kind,
-      };
-    };
-    return [
-      ...sel.deps.map((d) => mk(d, sel.id, 'dep')),
-      ...sel.usedBy.map((u) => mk(sel.id, u, 'use')),
-    ].filter((e) => e !== undefined);
-  });
 
   protected readonly matches = computed(() => {
     const q = this.query().trim().toLowerCase();
@@ -113,57 +205,79 @@ export class ConceptMap {
     return id ? this.stats.filter((s) => s.type.concepts.includes(id)) : [];
   });
 
-  protected readonly outline = computed(() =>
-    CHAPTERS.map((ch) => ({
-      ch,
-      topics: TOPICS.filter((t) => t.chapter === ch.n && t.concepts.length > 0),
-    })),
-  );
+  /**
+   * The neighbourhood of the selection as a small layered graph:
+   * prerequisites of prerequisites → prerequisites → selection → direct uses.
+   */
+  protected readonly graph = computed(() => {
+    const sel = this.selected();
+    if (!sel) return undefined;
+    const deps1 = sel.deps.slice(0, CAP);
+    const deps2 = [...new Set(deps1.flatMap((d) => CONCEPT_BY_ID.get(d)?.deps ?? []))].filter(
+      (d) => !deps1.includes(d) && d !== sel.id,
+    );
+    const cols = [deps2.slice(0, CAP), deps1, [sel.id], sel.usedBy.slice(0, CAP)];
+    const extra = [
+      deps2.length - cols[0].length,
+      sel.deps.length - deps1.length,
+      0,
+      sel.usedBy.length - cols[3].length,
+    ];
+    const rows = Math.max(1, ...cols.map((c) => c.length));
+    const height = rows * ROW_H + 16;
+    const nodes = new Map<string, GraphNode>();
+    cols.forEach((col, ci) => {
+      const top = (height - col.length * ROW_H) / 2 + ROW_H / 2;
+      col.forEach((id, k) => {
+        const c = CONCEPT_BY_ID.get(id);
+        if (!c || nodes.has(id)) return;
+        nodes.set(id, {
+          id,
+          x: COL_X[ci],
+          y: top + k * ROW_H,
+          label: `${this.kindShort(c)}${c.number}`,
+          chapter: c.chapter,
+          kind: c.kind,
+        });
+      });
+    });
+    const edges: { x1: number; y1: number; x2: number; y2: number }[] = [];
+    const link = (from: string, to: string) => {
+      const a = nodes.get(from);
+      const b = nodes.get(to);
+      if (a && b && a.x < b.x) edges.push({ x1: a.x + 33, y1: a.y, x2: b.x - 33, y2: b.y });
+    };
+    for (const d of cols[1]) {
+      link(d, sel.id);
+      for (const dd of CONCEPT_BY_ID.get(d)?.deps ?? []) link(dd, d);
+    }
+    for (const u of cols[3]) link(sel.id, u);
+    return { nodes: [...nodes.values()], edges, height, extra };
+  });
 
   protected select(id: string | undefined): void {
     void this.router.navigate([], { queryParams: { c: id ?? null }, replaceUrl: true });
     this.selectedId.set(id);
     this.query.set('');
-    if (id) {
-      // Bring the node into view inside the scrollable map (no-op off-browser).
-      afterNextRender(
-        () => {
-          const node = this.host.nativeElement.querySelector?.(`[data-concept="${id}"]`);
-          (node as Element | null)?.scrollIntoView?.({
-            block: 'nearest',
-            inline: 'center',
-            behavior: 'smooth',
-          });
-        },
-        { injector: this.injector },
-      );
-    }
   }
 
-  protected nodeState(c: Concept): 'selected' | 'ancestor' | 'descendant' | 'dim' | 'normal' {
+  protected nodeState(id: string): NodeState {
     const sel = this.selectedId();
     if (!sel) return 'normal';
-    if (c.id === sel) return 'selected';
-    if (this.ancestors().has(c.id)) return 'ancestor';
-    if (this.descendants().has(c.id)) return 'descendant';
+    if (id === sel) return 'selected';
+    if (this.ancestors().has(id)) return 'ancestor';
+    if (this.descendants().has(id)) return 'descendant';
     return 'dim';
   }
 
-  protected heatOpacity(c: Concept): number {
+  /** 0–3 dots of exam relevance. */
+  protected heatLevel(c: Concept): number {
     const r = this.relevance.get(c.id) ?? 0;
-    return r === 0 ? 0 : Math.min(1, 0.35 + r / 12);
+    return r === 0 ? 0 : Math.max(1, Math.ceil((r / this.maxConceptHeat) * 3));
   }
 
-  protected topicFill(id: string): string {
-    if (!this.heat()) return 'var(--surface)';
-    const h = this.topicHeat.get(id) ?? 0;
-    const step = h === 0 ? 0 : Math.min(3, 1 + Math.floor((h / this.maxTopicHeat) * 3));
-    return `var(--seq-${step})`;
-  }
-
-  protected topicInk(id: string): string {
-    const h = this.topicHeat.get(id) ?? 0;
-    return this.heat() && h / this.maxTopicHeat > 0.66 ? 'var(--ink)' : 'var(--ink)';
+  protected heatDots(c: Concept): readonly number[] {
+    return Array.from({ length: this.heatLevel(c) }, (_, i) => i);
   }
 
   protected kindShort(c: Concept): string {
@@ -181,10 +295,7 @@ export class ConceptMap {
     return c ? `${c.citation} · ${c.label}` : id;
   }
 
-  protected onKey(event: KeyboardEvent, id: string): void {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      this.select(id);
-    }
+  protected chapterColor(n: number): string {
+    return this.chapterByN.get(n as Concept['chapter'])?.color ?? 'var(--brand)';
   }
 }

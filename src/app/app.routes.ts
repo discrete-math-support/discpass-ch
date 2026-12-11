@@ -13,11 +13,7 @@ export const routes: Routes = [
     title: 'Exam analytics — discpass.ch',
     loadComponent: () => import('./features/exams/exams').then((m) => m.Exams),
   },
-  {
-    path: 'exams/:id',
-    title: 'Exam breakdown — discpass.ch',
-    loadComponent: () => import('./features/exam-detail/exam-detail').then((m) => m.ExamDetail),
-  },
+  { path: 'exams/:id', redirectTo: 'exams' },
   {
     path: 'tasks',
     title: 'Task types — discpass.ch',
@@ -50,6 +46,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/practice/practice').then((m) => m.Practice),
   },
   {
+    path: 'practice/tasks/:id',
+    title: 'Exam-style task — discpass.ch',
+    loadComponent: () =>
+      import('./features/task-practice/task-practice').then((m) => m.TaskPractice),
+  },
+  {
     path: 'labs',
     title: 'Labs — discpass.ch',
     loadComponent: () => import('./features/labs/labs').then((m) => m.Labs),
@@ -67,7 +69,7 @@ export const routes: Routes = [
   { path: 'documents', redirectTo: 'materials' },
   {
     path: 'about',
-    title: 'About & transparency — discpass.ch',
+    title: 'About & disclaimer — discpass.ch',
     loadComponent: () => import('./features/about/about').then((m) => m.About),
   },
   {

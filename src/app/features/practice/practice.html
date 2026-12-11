@@ -1,16 +1,17 @@
 <header class="mb-6">
   <p class="eyebrow">Practice</p>
-  <h1 class="page-title mt-1">Unlimited short questions</h1>
+  <h1 class="page-title mt-1">Unlimited practice</h1>
   <p class="lead mt-3">
-    Around a quarter of every exam consists of short questions with no justification required. These
-    drills generate fresh questions of exactly those kinds and check your answer by computation — no
-    guessing, no AI grading. Every question has a worked solution citing the script.
+    Two kinds of practice, both generated fresh every time. <strong>Exam-style tasks</strong> are
+    full multi-part problems of the most frequent exam types, with complete worked solutions.
+    <strong>Short questions</strong> mirror the exam's answer-only part and are checked by
+    computation as you type your answer. No AI grading anywhere.
   </p>
 </header>
 
 @if (current(); as ex) {
   <div class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-    <a class="link" routerLink="/practice">← All drills</a>
+    <a class="link" routerLink="/practice">← All practice</a>
     @if (drillMeta(); as d) {
       <app-chapter-chip [n]="d.chapter" />
     }
@@ -150,30 +151,57 @@
     Question #{{ ex.seed }} — share the URL to give someone the same question.
   </p>
 } @else {
-  @for (ch of chapters; track ch.n) {
-    @if (drillsOf(ch.n).length > 0) {
-      <section class="mb-6" [attr.aria-labelledby]="'drills-' + ch.n">
-        <h2
-          [id]="'drills-' + ch.n"
-          class="mb-3 flex items-center gap-2 font-serif text-xl font-semibold text-ink"
-        >
-          <app-chapter-chip [n]="ch.n" />
-        </h2>
-        <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          @for (d of drillsOf(ch.n); track d.id) {
-            <li>
-              <button
-                type="button"
-                class="card flex h-full w-full flex-col items-start gap-1 text-left hover:border-brand"
-                (click)="open(d.id)"
-              >
-                <span class="font-semibold text-ink"><app-rich-text [text]="d.title" /></span>
-                <span class="text-sm text-brand">Start →</span>
-              </button>
-            </li>
-          }
-        </ul>
-      </section>
+  <section class="mb-10" aria-labelledby="tasks-title">
+    <h2 id="tasks-title" class="section-title">Exam-style tasks</h2>
+    <p class="mt-1 mb-4 max-w-prose text-sm text-muted">
+      Solve on paper, then compare part by part. Not auto-graded: the solution shows one correct
+      way.
+    </p>
+    <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      @for (g of generators; track g.id) {
+        <li>
+          <button
+            type="button"
+            class="card flex h-full w-full flex-col items-start gap-2 text-left hover:border-brand"
+            (click)="openTask(g.id)"
+          >
+            <app-chapter-chip [n]="g.chapter" [compact]="true" />
+            <span class="font-semibold text-ink"><app-rich-text [text]="g.title" /></span>
+            <span class="text-sm text-muted"><app-rich-text [text]="g.blurb" /></span>
+            <span class="mt-auto text-sm text-brand">New task →</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section aria-labelledby="drills-title">
+    <h2 id="drills-title" class="section-title">Short questions</h2>
+    <p class="mt-1 mb-4 max-w-prose text-sm text-muted">
+      Answer-only questions, as in the first exam tasks. Your answer is checked immediately.
+    </p>
+    @for (ch of chapters; track ch.n) {
+      @if (drillsOf(ch.n).length > 0) {
+        <div class="mb-6" role="group" [attr.aria-labelledby]="'drills-' + ch.n">
+          <h3 [id]="'drills-' + ch.n" class="mb-3 flex items-center gap-2 font-semibold text-ink">
+            <app-chapter-chip [n]="ch.n" />
+          </h3>
+          <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            @for (d of drillsOf(ch.n); track d.id) {
+              <li>
+                <button
+                  type="button"
+                  class="card flex h-full w-full flex-col items-start gap-1 text-left hover:border-brand"
+                  (click)="open(d.id)"
+                >
+                  <span class="font-semibold text-ink"><app-rich-text [text]="d.title" /></span>
+                  <span class="text-sm text-brand">Start →</span>
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+      }
     }
-  }
+  </section>
 }
