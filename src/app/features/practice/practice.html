@@ -79,32 +79,76 @@
           </fieldset>
         }
         @default {
-          <label class="flex flex-col gap-1 text-sm text-muted">
-            Your answer <span class="text-xs">({{ ex.hint }})</span>
-            <input
-              class="field mono text-base text-ink"
-              [value]="answer()"
-              (input)="answer.set($any($event.target).value)"
-              [attr.inputmode]="ex.kind === 'int' ? 'numeric' : null"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              [disabled]="showSolution()"
-            />
-          </label>
-          @if (ex.kind === 'formula' || ex.kind === 'clause') {
-            <div class="flex flex-wrap gap-1" aria-label="Insert symbol">
-              @for (sym of ['¬', '∧', '∨', '→', '↔', '(', ')', '{', '}']; track sym) {
-                <button
-                  type="button"
-                  class="btn px-3 py-1 mono"
-                  (click)="answer.set(answer() + sym)"
-                  [disabled]="showSolution()"
-                >
-                  {{ sym }}
-                </button>
-              }
-            </div>
+          @if (ex.pairDomain; as dom) {
+            <fieldset>
+              <legend class="mb-2 text-sm text-muted">
+                Tap every pair (a, b) of your answer: row a, column b. Select nothing for ∅.
+              </legend>
+              <div class="table-wrap pair-grid-wrap">
+                <table class="pair-grid">
+                  <thead>
+                    <tr>
+                      <th scope="col"><span class="sr-only">row a, column b</span></th>
+                      @for (b of dom; track b) {
+                        <th scope="col">{{ b }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (a of dom; track a) {
+                      <tr>
+                        <th scope="row">{{ a }}</th>
+                        @for (b of dom; track b) {
+                          <td>
+                            <button
+                              type="button"
+                              class="pair-cell"
+                              [attr.aria-pressed]="pairSel().has(a + ',' + b)"
+                              [attr.aria-label]="'pair (' + a + ', ' + b + ')'"
+                              [disabled]="showSolution()"
+                              (click)="togglePair(a, b)"
+                            >
+                              {{ pairSel().has(a + ',' + b) ? '✓' : '' }}
+                            </button>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="mt-2 mono text-sm text-ink" aria-live="polite">
+                {{ answer() || '∅' }}
+              </p>
+            </fieldset>
+          } @else {
+            <label class="flex flex-col gap-1 text-sm text-muted">
+              Your answer <span class="text-xs">({{ ex.hint }})</span>
+              <input
+                class="field mono text-base text-ink"
+                [value]="answer()"
+                (input)="answer.set($any($event.target).value)"
+                [attr.inputmode]="ex.kind === 'int' ? 'numeric' : null"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                [disabled]="showSolution()"
+              />
+            </label>
+            @if (ex.kind === 'formula' || ex.kind === 'clause') {
+              <div class="flex flex-wrap gap-1" aria-label="Insert symbol">
+                @for (sym of ['¬', '∧', '∨', '→', '↔', '(', ')', '{', '}']; track sym) {
+                  <button
+                    type="button"
+                    class="btn px-3 py-1 mono"
+                    (click)="answer.set(answer() + sym)"
+                    [disabled]="showSolution()"
+                  >
+                    {{ sym }}
+                  </button>
+                }
+              </div>
+            }
           }
         }
       }

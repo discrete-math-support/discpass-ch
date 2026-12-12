@@ -2,12 +2,21 @@
   <p class="eyebrow">Exam analytics</p>
   <h1 class="page-title mt-1">What the exam actually asks</h1>
   <p class="lead mt-3">
-    Every part of all {{ exams.length }} past exams (HS17 – FS26, {{ partCount }} questions and
-    parts, {{ totalPoints }} points in total) was classified by chapter and task type. Exams range
-    from 76 to 180 points, so all comparisons use <em>percent of the exam</em>. The two most recent
-    exams were set by Prof. Hofheinz, who also teaches HS26 — their numbers are shown separately
-    where it matters.
+    Statistics by chapter and task type across all {{ exams.length }} past exams (HS17 – FS26,
+    {{ partCount }} questions and parts, {{ totalPoints }} points in total). Exams range from 76 to
+    180 points, so all comparisons use <em>percent of the exam</em>. The two most recent exams were
+    set by Prof. Hofheinz, who also teaches HS26 — their numbers are shown separately where it
+    matters.
   </p>
+  <aside class="card mt-4 text-sm text-muted" aria-label="How rankings are weighted">
+    <p>
+      <span class="font-semibold text-ink">Recent exams count more.</span> All rankings, averages
+      and "near-certain" picks use only the last {{ windowSize }} exams ({{ windowLabel }}, about
+      five years), and the newest {{ boostedSize }} ({{ boostedLabel }}, about three years) count
+      {{ boost }} times. Older exams still appear in the heat map, the exam list and each task
+      type's occurrence list.
+    </p>
+  </aside>
 </header>
 
 <section aria-labelledby="kpi-title">
@@ -35,7 +44,7 @@
     <li class="card">
       <p class="eyebrow">Staple task types</p>
       <p class="mt-1 text-3xl font-semibold text-ink">{{ staples.length }}</p>
-      <p class="text-sm text-muted">types appear in ≥ 90% of all exams</p>
+      <p class="text-sm text-muted">types appear in ≥ 90% of the last {{ windowSize }} exams</p>
     </li>
   </ul>
 </section>
@@ -43,14 +52,16 @@
 <section aria-labelledby="staples-title">
   <h2 id="staples-title" class="section-title">Near-certain to appear</h2>
   <p class="lead mb-4">
-    These task types appeared in at least 90% of past exams. Master these first.
+    These task types appeared in at least 90% of the last {{ windowSize }} exams ({{
+      windowLabel
+    }}). Master these first.
   </p>
   <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
     @for (s of staples; track s.type.id) {
       <li class="card flex flex-col gap-2">
         <div class="flex items-center justify-between gap-2">
           <app-chapter-chip [n]="s.type.chapter" [compact]="true" />
-          <span class="text-sm text-muted">{{ s.examCount }}/{{ exams.length }} exams</span>
+          <span class="text-sm text-muted">{{ s.windowCount }}/{{ windowSize }} recent exams</span>
         </div>
         <a
           [routerLink]="['/tasks', s.type.id]"
@@ -58,7 +69,9 @@
         >
           <app-rich-text [text]="s.type.title" />
         </a>
-        <p class="text-sm text-muted">≈ {{ pct(s.meanPercent, 1) }} of an exam's points</p>
+        <p class="text-sm text-muted">
+          ≈ {{ pct(s.meanPercent, 1) }} of an exam's points (weighted)
+        </p>
       </li>
     }
   </ul>
@@ -67,9 +80,10 @@
 <section aria-labelledby="chapters-title">
   <h2 id="chapters-title" class="section-title">Points per chapter</h2>
   <p class="lead mb-4">
-    Bars show the average share of an exam's points; the thin line spans the minimum and maximum
-    over all exams; the dark tick marks the average of the Hofheinz exams (HS25, FS26). Chapters are
-    as the exams group them: logic tasks draw on chapters 2 and 6 together.
+    Bars show the recency-weighted average share of an exam's points; the thin line spans the
+    minimum and maximum over the last {{ windowSize }} exams; the dark tick marks the average of the
+    Hofheinz exams (HS25, FS26). Chapters are as the exams group them: logic tasks draw on chapters
+    2 and 6 together.
   </p>
   <div class="card">
     <ul class="flex flex-col gap-4">
@@ -276,8 +290,10 @@
 <section aria-labelledby="types-title">
   <h2 id="types-title" class="section-title">All task types, ranked by points</h2>
   <p class="lead mb-4">
-    "Share" is the average percentage of an exam's points spent on the type (multi-type parts are
-    split evenly).
+    "Share" is the recency-weighted average percentage of an exam's points spent on the type ({{
+      windowLabel
+    }}, newest {{ boostedSize }} × {{ boost }}; multi-type parts are split evenly). "Recent" counts
+    the exams of {{ windowLabel }} containing it, "all" every exam since HS17.
   </p>
   <div class="table-wrap max-h-[36rem]">
     <table class="data-table">
@@ -289,7 +305,8 @@
           <th scope="col" class="num">#</th>
           <th scope="col">Task type</th>
           <th scope="col">Chapter</th>
-          <th scope="col" class="num">In exams</th>
+          <th scope="col" class="num">Recent</th>
+          <th scope="col" class="num">All</th>
           <th scope="col" class="num">Share</th>
           <th scope="col">Last seen</th>
         </tr>
@@ -311,9 +328,10 @@
                   aria-hidden="true"
                   ><span class="block h-full bg-brand" [style.width.%]="s.presence * 100"></span
                 ></span>
-                {{ s.examCount }}/{{ exams.length }}
+                {{ s.windowCount }}/{{ windowSize }}
               </span>
             </td>
+            <td class="num text-muted">{{ s.examCount }}/{{ exams.length }}</td>
             <td class="num font-semibold">{{ pct(s.meanPercent, 1) }}</td>
             <td>{{ s.lastSeen }}</td>
           </tr>

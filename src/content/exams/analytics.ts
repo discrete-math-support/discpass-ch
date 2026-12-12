@@ -28,6 +28,29 @@ export const EXAMS_CHRONO: readonly Exam[] = [...EXAMS].sort((a, b) =>
   a.date.localeCompare(b.date),
 );
 
+/**
+ * Recency weighting for all rankings and averages: only the exams of the last
+ * five years count (the last 10 exams), and those of the last three years
+ * (the last 6 exams) count 2.5 times. Older exams still appear in the
+ * occurrence lists and the heat map, but do not move the rankings.
+ */
+export const WINDOW_SIZE = 10;
+export const BOOSTED_SIZE = 6;
+export const BOOST = 2.5;
+export const WINDOW: readonly Exam[] = EXAMS_CHRONO.slice(-WINDOW_SIZE);
+const BOOSTED = new Set(EXAMS_CHRONO.slice(-BOOSTED_SIZE).map((e) => e.id));
+const IN_WINDOW = new Set(WINDOW.map((e) => e.id));
+
+/** Weight of an exam in rankings: 0 outside the window, 2.5 for the newest six, else 1. */
+export function examWeight(id: string): number {
+  return !IN_WINDOW.has(id) ? 0 : BOOSTED.has(id) ? BOOST : 1;
+}
+const WEIGHT_SUM = WINDOW.reduce((sum, e) => sum + examWeight(e.id), 0);
+
+/** "HS21 – FS26" style labels for the window and the boosted part. */
+export const WINDOW_LABEL = `${WINDOW[0]?.id} – ${WINDOW.at(-1)?.id}`;
+export const BOOSTED_LABEL = `${EXAMS_CHRONO.at(-BOOSTED_SIZE)?.id} – ${EXAMS_CHRONO.at(-1)?.id}`;
+
 /** Exams set by the current lecturer (Hofheinz, since HS25). */
 export const CURRENT_ERA: readonly Exam[] = EXAMS_CHRONO.filter((e) => e.lecturer === 'Hofheinz');
 
@@ -64,16 +87,19 @@ function mean(values: readonly number[]): number {
   return values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
 }
 
-export function chapterSummary(exams: readonly Exam[] = EXAMS_CHRONO): readonly ChapterSummary[] {
+/** Chapter shares: recency-weighted mean, range over the window (see `examWeight`). */
+export function chapterSummary(exams: readonly Exam[] = WINDOW): readonly ChapterSummary[] {
   const shares = exams.map((e) => ({ exam: e, shares: chapterShares(e) }));
   return ([2, 3, 4, 5, 6] as const).map((chapter) => {
     const values = shares.map((s) => s.shares.find((x) => x.chapter === chapter)?.percent ?? 0);
+    const weights = shares.map((s) => examWeight(s.exam.id) || 1);
+    const wsum = weights.reduce((a, b) => a + b, 0);
     const current = shares
       .filter((s) => s.exam.lecturer === 'Hofheinz')
       .map((s) => s.shares.find((x) => x.chapter === chapter)?.percent ?? 0);
     return {
       chapter,
-      mean: mean(values),
+      mean: values.reduce((acc, v, i) => acc + v * weights[i], 0) / wsum,
       min: Math.min(...values),
       max: Math.max(...values),
       currentMean: mean(current),
@@ -136,11 +162,16 @@ export interface TypeStats {
   readonly type: TaskType;
   /** Number of exams in which the type appears at least once. */
   readonly examCount: number;
-  /** Fraction of all exams containing the type. */
+  /** Number of exams of the window (last five years) containing the type. */
+  readonly windowCount: number;
+  /** Fraction of the window's exams containing the type. */
   readonly presence: number;
   /** Fraction of the current lecturer's exams containing it. */
   readonly currentPresence: number;
-  /** Average percent of an exam's points spent on this type. */
+  /**
+   * Recency-weighted average percent of an exam's points spent on this type
+   * (last five years; last three years count 2.5 times).
+   */
   readonly meanPercent: number;
   readonly occurrenceCount: number;
   readonly lastSeen: string | undefined;
@@ -155,18 +186,20 @@ export function typeStats(): readonly TypeStats[] {
   return TASK_TYPES.map((type) => {
     const occ = OCCURRENCES.get(type.id) ?? [];
     const exams = new Set(occ.map((o) => o.exam));
-    const percentSum = occ.reduce(
-      (sum, o) => sum + (100 * o.points) / (totals.get(o.exam) ?? 1),
+    const weighted = occ.reduce(
+      (sum, o) => sum + (examWeight(o.exam) * 100 * o.points) / (totals.get(o.exam) ?? 1),
       0,
     );
     const chrono = EXAMS_CHRONO.filter((e) => exams.has(e.id));
+    const windowCount = [...exams].filter((id) => IN_WINDOW.has(id)).length;
     return {
       type,
       examCount: exams.size,
-      presence: exams.size / EXAMS_CHRONO.length,
+      windowCount,
+      presence: windowCount / WINDOW_SIZE,
       currentPresence:
         current.size === 0 ? 0 : [...current].filter((id) => exams.has(id)).length / current.size,
-      meanPercent: percentSum / EXAMS_CHRONO.length,
+      meanPercent: weighted / WEIGHT_SUM,
       occurrenceCount: occ.length,
       lastSeen: chrono.at(-1)?.id,
       recent: [...exams].some((id) => lastFour.has(id)),

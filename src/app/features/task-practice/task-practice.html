@@ -17,6 +17,28 @@
     </p>
   </header>
 
+  <fieldset class="mb-4">
+    <legend class="mb-2 text-sm font-medium text-ink">Difficulty</legend>
+    <div class="level-group" role="radiogroup" aria-label="Difficulty">
+      @for (l of levels(); track l.id) {
+        <label class="level-option" [class.level-active]="activeLevel() === l.id" [title]="l.hint">
+          <input
+            type="radio"
+            name="level"
+            class="sr-only"
+            [value]="l.id"
+            [checked]="activeLevel() === l.id"
+            (change)="setLevel(l.id)"
+          />
+          {{ l.label }}
+        </label>
+      }
+    </div>
+    <p class="mt-2 text-xs text-muted">
+      {{ activeLevelInfo()?.hint }} A new level gives a new task.
+    </p>
+  </fieldset>
+
   @if (task(); as t) {
     <article class="card flex flex-col gap-5" aria-labelledby="task-heading">
       <h2 id="task-heading" class="sr-only">Task</h2>
@@ -58,7 +80,8 @@
         {{ allOpen() ? 'Hide all solutions' : 'Show all solutions' }}
       </button>
       <span class="ml-auto text-xs text-muted">
-        Task #{{ activeSeed() }}. Share the URL to give someone the same task.
+        {{ activeLevelInfo()?.label }} · seed {{ activeSeed() }}. The URL reproduces exactly this
+        task.
       </span>
     </div>
   }

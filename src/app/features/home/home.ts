@@ -2,11 +2,13 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CONCEPTS } from '@content/course';
 import { DRILLS } from '@content/drills';
-import { EXAMS_CHRONO, meanModeShares, typeStats } from '@content/exams/analytics';
+import { EXAMS_CHRONO, meanModeShares, typeStats, WINDOW_SIZE } from '@content/exams/analytics';
 import { TASK_TYPES } from '@content/exams/task-types';
 import { LABS } from '@content/labs';
+import { PERSONAL_NOTES } from '@content/personal-notes';
 import { Confidence } from '../../services/confidence';
 import { ChapterChip } from '../../ui/chapter-chip/chapter-chip';
+import { formatIsoDate } from '../../ui/format';
 import { RichText } from '../../ui/rich-text/rich-text';
 
 @Component({
@@ -23,6 +25,9 @@ export class Home {
   protected readonly labCount = LABS.length;
   protected readonly shortShare = meanModeShares(EXAMS_CHRONO).short;
   protected readonly top = typeStats().slice(0, 8);
+  protected readonly notes = PERSONAL_NOTES;
+  protected readonly windowSize = WINDOW_SIZE;
+  protected readonly formatDate = formatIsoDate;
 
   protected readonly rated = computed(() => {
     const levels = [...this.confidence.all().values()].filter((l) => l > 0);

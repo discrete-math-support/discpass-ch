@@ -140,7 +140,7 @@ export const SCRIPT_SECTIONS: readonly ScriptSection[] = [
   { id: '5.3.5', title: 'Cyclic Groups', page: 100 },
   { id: '5.3.6', title: 'Application: Diffie-Hellman for General Groups', page: 101 },
   { id: '5.3.7', title: 'The Order of Subgroups', page: 101 },
-  { id: '5.3.8', title: 'The Group Z∗m and Euler’s Function', page: 102 },
+  { id: '5.3.8', title: 'The Group ℤₘ* and Euler’s Function', page: 102 },
   { id: '5.4', title: 'Application: RSA Public-Key Encryption', page: 104 },
   { id: '5.4.1', title: 'e-th Roots in a Group', page: 105 },
   { id: '5.4.2', title: 'Description of RSA', page: 105 },

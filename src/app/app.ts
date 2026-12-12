@@ -18,6 +18,7 @@ export class App {
     { path: '/exams', label: 'Exam analytics' },
     { path: '/tasks', label: 'Task types' },
     { path: '/map', label: 'Concept map' },
+    { path: '/topics', label: 'Topics' },
     { path: '/practice', label: 'Practice' },
     { path: '/labs', label: 'Labs' },
     { path: '/materials', label: 'Materials' },

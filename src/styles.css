@@ -272,11 +272,64 @@
     font-family: var(--font-mono);
   }
 
+  /* Scroll shadows: a visible hint that wide content continues sideways. */
+  .table-wrap,
+  .scroll-hint {
+    --scroll-bg: var(--surface);
+    background:
+      linear-gradient(to right, var(--scroll-bg) 40%, transparent) left / 2.5rem 100% no-repeat
+        local,
+      linear-gradient(to left, var(--scroll-bg) 40%, transparent) right / 2.5rem 100% no-repeat
+        local,
+      radial-gradient(farthest-side at 0 50%, oklch(0% 0 0 / 0.22), transparent) left / 0.9rem 100%
+        no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, oklch(0% 0 0 / 0.22), transparent) right / 0.9rem
+        100% no-repeat scroll,
+      var(--scroll-bg);
+  }
+  .bg-raised .table-wrap,
+  .bg-raised .scroll-hint {
+    --scroll-bg: var(--raised);
+  }
+
+  .pair-grid {
+    border-collapse: collapse;
+    margin: 0.25rem;
+  }
+  .pair-grid th {
+    min-width: 2rem;
+    padding: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: center;
+  }
+  .pair-cell {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 1px;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--brand-strong);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .pair-cell[aria-pressed='true'] {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+  }
+  .pair-cell:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+  }
+
   .table-wrap {
     overflow-x: auto;
     border: 1px solid var(--line);
     border-radius: 0.75rem;
-    background: var(--surface);
   }
   .data-table {
     width: 100%;
@@ -311,4 +364,14 @@
   .verdict-bad {
     color: var(--bad);
   }
+}
+
+/* Personal notes on the landing page: hand-written, set apart by a brand rule. */
+.notes-card,
+.notes-empty {
+  border-left: 3px solid var(--brand);
+}
+.notes-empty {
+  border-style: dashed;
+  border-left-style: solid;
 }

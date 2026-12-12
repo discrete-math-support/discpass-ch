@@ -13,6 +13,24 @@
     </div>
     <h1 class="page-title mt-3"><app-rich-text [text]="t.title" /></h1>
     <p class="lead mt-3"><app-rich-text [text]="t.summary" /></p>
+    @if (generators().length || drills().length) {
+      <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Practise this">
+        @for (g of generators(); track g.id) {
+          <a
+            class="btn btn-primary no-underline"
+            [routerLink]="['/practice/tasks', g.id]"
+            [queryParams]="{ level: 'medium' }"
+          >
+            Practise: <app-rich-text [text]="g.title" /> →
+          </a>
+        }
+        @for (d of drills(); track d.id) {
+          <a class="btn no-underline" [routerLink]="['/practice']" [queryParams]="{ drill: d.id }">
+            Short questions: <app-rich-text [text]="d.title" /> →
+          </a>
+        }
+      </div>
+    }
   </header>
 
   <section class="card mb-6" aria-labelledby="rate-title">

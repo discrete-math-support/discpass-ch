@@ -36,6 +36,8 @@ export class Practice {
   protected readonly current = signal<Exercise | undefined>(undefined);
   protected readonly answer = signal('');
   protected readonly multi = signal<ReadonlySet<string>>(new Set());
+  /** Pairs picked in the grid, as "a,b" keys. */
+  protected readonly pairSel = signal<ReadonlySet<string>>(new Set());
   protected readonly feedback = signal<Feedback | undefined>(undefined);
   protected readonly showSolution = signal(false);
   protected readonly score = signal({ correct: 0, attempted: 0 });
@@ -68,6 +70,7 @@ export class Practice {
     this.current.set(makeExercise(id, seed));
     this.answer.set('');
     this.multi.set(new Set());
+    this.pairSel.set(new Set());
     this.feedback.set(undefined);
     this.showSolution.set(false);
   }
@@ -91,11 +94,29 @@ export class Practice {
     });
   }
 
+  protected togglePair(a: string, b: string): void {
+    const ex = this.current();
+    const key = `${a},${b}`;
+    const next = new Set(this.pairSel());
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    this.pairSel.set(next);
+    // Keep the textual answer in sync, in the order of the domain.
+    const dom = ex?.pairDomain ?? [];
+    const ordered = dom.flatMap((x) => dom.map((y) => `${x},${y}`)).filter((k) => next.has(k));
+    this.answer.set(ordered.map((k) => `(${k})`).join(', '));
+  }
+
   protected submit(event: Event): void {
     event.preventDefault();
     const ex = this.current();
     if (!ex) return;
-    const value = ex.kind === 'multi' ? [...this.multi()].join(',') : this.answer();
+    const value =
+      ex.kind === 'multi'
+        ? [...this.multi()].join(',')
+        : ex.pairDomain && this.answer().trim() === ''
+          ? '∅'
+          : this.answer();
     if (ex.kind !== 'multi' && value.trim() === '') return;
     const fb = ex.check(value);
     const first = this.feedback() === undefined;

@@ -369,7 +369,7 @@ export const TASK_TYPES: readonly TaskType[] = [
     summary:
       'Compute $a^{-1} \\bmod m$ or solve (systems of) linear congruences over $\\mathbb{Z}_p$.',
     recipe: [
-      'Run the extended Euclidean algorithm on $(a, m)$ to get $ua + vm = 1$; then $a^{-1} = R_m(u)$.',
+      'If a Bézout identity $ua + vm = 1$ is given, reduce it modulo $m$: $a^{-1} = R_m(u)$. For small $m$, try the candidates. (The extended Euclidean algorithm itself is not asked in the exam.)',
       'Linear systems mod a prime $p$: Gaussian elimination where "divide by $c$" means "multiply by $c^{-1} \\bmod p$".',
       'Check the solution by substitution — cheap insurance.',
     ],
@@ -378,7 +378,6 @@ export const TASK_TYPES: readonly TaskType[] = [
       'Over $\\mathbb{Z}_6$ etc. (not prime) elimination may fail — some coefficients are not invertible.',
     ],
     lab: 'number-theory',
-    drill: 'inverse',
   },
   {
     id: 'crt',
@@ -389,7 +388,7 @@ export const TASK_TYPES: readonly TaskType[] = [
     summary:
       'Find all solutions of a system $x \\equiv_{m_i} a_i$, possibly with non-coprime moduli or nonlinear first equations.',
     recipe: [
-      'Bring each congruence to the form $x \\equiv_{m_i} a_i$ (solve $cx \\equiv a$ via inverses, or test all residues for $x^2$-congruences).',
+      'Bring each congruence to the form $x \\equiv_{m_i} a_i$ (solve $cx \\equiv a$ via inverses, or, for congruences involving $x^2$, test all residues).',
       'If moduli are not coprime, split them into prime powers and check consistency of the overlapping parts.',
       'Apply Theorem 4.19: $M_i = M/m_i$, $N_i = M_i^{-1} \\bmod m_i$, $x = R_M(\\sum a_i M_i N_i)$.',
       'All solutions: $x + kM$; list those in the requested range.',
@@ -822,18 +821,21 @@ export const TASK_TYPES: readonly TaskType[] = [
   },
   {
     id: 'free-variables',
-    title: 'Free/bound variables and syntax',
+    title: 'Free symbols, bound variables and syntax',
     chapter: 6,
     sections: ['6.6.1', '6.6.2'],
     concepts: ['def-6.31', 'def-6.32', 'def-6.33'],
     summary:
-      'Circle the free occurrences of variables, or decide which expressions are syntactically formulas.',
+      'Name the symbols that occur free (predicate and function symbols, free variable occurrences), or decide which expressions are syntactically formulas.',
     recipe: [
       'For each occurrence of a variable, walk outward: is it inside a $\\forall x$ / $\\exists x$ with the same variable? Then bound, else free.',
-      'Function and predicate symbols are never "free variables"; constants (0-ary functions) neither.',
+      'The free symbols of a formula are all its predicate symbols, all its function symbols (constants included) and every free occurrence of a variable (§6.6.3). List all of them when asked for the free symbols.',
       'Syntax: predicates take terms as arguments; functions cannot take formulas; $\\equiv$ and $\\models$ are not part of formulas.',
     ],
-    pitfalls: ['The same variable can occur both free and bound in one formula.'],
+    pitfalls: [
+      'The same variable can occur both free and bound in one formula.',
+      'Forgetting the predicate and function symbols when the question asks for all free symbols.',
+    ],
     lab: 'predicate',
     drill: 'free-vars',
   },

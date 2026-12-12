@@ -3,6 +3,9 @@ import { RouterLink } from '@angular/router';
 import { CHAPTER_BY_N, CHAPTERS } from '@content/course';
 import type { ChapterNumber } from '@content/course/model';
 import {
+  BOOST,
+  BOOSTED_LABEL,
+  BOOSTED_SIZE,
   chapterShares,
   chapterSummary,
   CURRENT_ERA,
@@ -12,6 +15,8 @@ import {
   starShares,
   typePercentByExam,
   typeStats,
+  WINDOW_LABEL,
+  WINDOW_SIZE,
 } from '@content/exams/analytics';
 import type { Exam } from '@content/exams/model';
 import { ChapterChip } from '../../ui/chapter-chip/chapter-chip';
@@ -42,6 +47,11 @@ interface Column {
 })
 export class Exams {
   protected readonly exams = EXAMS_CHRONO;
+  protected readonly windowSize = WINDOW_SIZE;
+  protected readonly windowLabel = WINDOW_LABEL;
+  protected readonly boostedSize = BOOSTED_SIZE;
+  protected readonly boostedLabel = BOOSTED_LABEL;
+  protected readonly boost = BOOST;
   protected readonly chapters = CHAPTERS;
   protected readonly stackOrder = STACK_ORDER;
   protected readonly chapterByN = CHAPTER_BY_N;

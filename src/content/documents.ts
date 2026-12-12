@@ -174,7 +174,7 @@ export const COURSE_DOCUMENTS: readonly CourseDocument[] = [
     sessionDate: '2026-11-23',
     kind: 'slides',
     file: `${DOCUMENT_ROOT}2026-11-23_week10_polynomials-finite-fields.pdf`,
-    summary: 'Polynomial rings, division, irreducibility, F[x]_{m(x)}.',
+    summary: 'Polynomial rings, division, irreducibility, computing modulo m(x), finite fields.',
     covers: ['5.5', '5.6', '5.7', '5.8'],
   },
   {

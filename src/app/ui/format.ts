@@ -1,3 +1,8 @@
+/** `1 concept`, `3 concepts`. */
+export function plural(n: number, word: string, pluralWord = `${word}s`): string {
+  return `${n} ${n === 1 ? word : pluralWord}`;
+}
+
 const MONTHS = [
   'January',
   'February',

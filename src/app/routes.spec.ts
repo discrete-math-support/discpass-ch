@@ -22,7 +22,10 @@ const URLS = [
   '/topics/6.5',
   '/practice',
   ...DRILLS.map((d) => `/practice?drill=${d.id}&seed=3`),
-  ...TASK_GENERATORS.map((g) => `/practice/tasks/${g.id}?seed=5`),
+  ...TASK_GENERATORS.flatMap((g) =>
+    ['very-easy', 'medium', 'hard'].map((l) => `/practice/tasks/${g.id}?seed=5&level=${l}`),
+  ),
+  '/map?c=thm-5.8&x=1',
   '/exams/HS25',
   '/labs',
   ...LABS.map((l) => `/labs/${l.id}`),

@@ -4,7 +4,7 @@
       <p class="leading-relaxed"><app-rich-text [text]="b.text" /></p>
     }
     @case ('math') {
-      <div class="overflow-x-auto"><app-math [tex]="b.tex" [display]="true" /></div>
+      <app-math [tex]="b.tex" [display]="true" />
     }
     @case ('chain') {
       <ol
@@ -19,7 +19,7 @@
               }
             </span>
             <div class="min-w-0">
-              <div class="overflow-x-auto"><app-math [tex]="line.tex" /></div>
+              <app-math class="scroll-hint" [tex]="line.tex" />
               @if (line.why) {
                 <p class="mt-0.5 text-xs text-muted"><app-rich-text [text]="line.why" /></p>
               }

@@ -5,6 +5,7 @@ import { EXAMS_CHRONO, OCCURRENCES, typeStats } from '@content/exams/analytics';
 import { TASK_TYPE_BY_ID } from '@content/exams/task-types';
 import { LABS } from '@content/labs';
 import { DRILLS } from '@content/drills';
+import { TASK_GENERATORS } from '@kernel/tasks';
 import { Confidence, type ConfidenceLevel } from '../../services/confidence';
 import { ChapterChip } from '../../ui/chapter-chip/chapter-chip';
 import { RichText } from '../../ui/rich-text/rich-text';
@@ -29,6 +30,13 @@ export class TaskTypeDetail {
   );
   protected readonly lab = computed(() => LABS.find((l) => l.id === this.type()?.lab));
   protected readonly drill = computed(() => DRILLS.find((d) => d.id === this.type()?.drill));
+  /** Exam-style task generators and short-question drills that train this task type. */
+  protected readonly generators = computed(() =>
+    TASK_GENERATORS.filter((g) => g.taskTypes.includes(this.id())),
+  );
+  protected readonly drills = computed(() =>
+    DRILLS.filter((d) => d.taskType === this.id() || d.id === this.type()?.drill),
+  );
   protected readonly level = computed(() => this.confidence.all().get(this.id()) ?? 0);
   protected readonly sectionLabel = sectionLabel;
   protected readonly topicOf = topicOf;

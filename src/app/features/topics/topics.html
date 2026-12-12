@@ -3,8 +3,10 @@
   <h1 class="page-title mt-1">Every section of the script</h1>
   <p class="lead mt-3">
     Each topic page lists its concepts, the exam task types that draw on it with every past
-    occurrence, and matching slides, sheets and labs. The bar shows the section's average share of
-    exam points.
+    occurrence, and matching slides, sheets and labs. The bar shows the average share of exam points
+    of the task types filed under the section. “In N exams” counts every exam with a task that draws
+    on the section, so foundations such as §2.3 appear in many exams with little weight of their
+    own.
   </p>
 </header>
 @for (g of groups; track g.ch.n) {
@@ -29,8 +31,8 @@
               }
             </span>
             <span class="text-xs text-muted"
-              >p. {{ x.t.page }} · {{ x.t.concepts.length }} concepts · {{ x.types }} task types ·
-              in {{ x.exams }} exams</span
+              >p. {{ x.t.page }} · {{ plural(x.t.concepts.length, 'concept') }} ·
+              {{ plural(x.types, 'task type') }} · in {{ plural(x.exams, 'exam') }}</span
             >
             <span
               class="mt-1 block h-1.5 w-full overflow-hidden rounded bg-raised"

@@ -14,6 +14,7 @@ import { MathRendererService } from '../../services/math-renderer.service';
   selector: 'app-math',
   host: {
     '[class.is-display]': 'display()',
+    '[class.scroll-hint]': 'display()',
   },
   styles: `
     :host {

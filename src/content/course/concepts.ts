@@ -1219,7 +1219,7 @@ export const CONCEPT_SEEDS: readonly ConceptSeed[] = [
     kind: 'corollary',
     number: '5.10',
     section: '5.3.7',
-    label: 'a^{|G|} = e',
+    label: 'a to the power |G| equals e',
     deps: ['cor-5.9'],
   },
   {
@@ -1267,7 +1267,7 @@ export const CONCEPT_SEEDS: readonly ConceptSeed[] = [
     kind: 'corollary',
     number: '5.14',
     section: '5.3.8',
-    label: 'Fermat–Euler: a^{φ(m)} ≡ₘ 1',
+    label: 'Fermat–Euler: a to the power φ(m) is ≡ₘ 1',
     deps: ['thm-5.13', 'cor-5.10'],
   },
   {
@@ -1560,7 +1560,7 @@ export const CONCEPT_SEEDS: readonly ConceptSeed[] = [
     kind: 'definition',
     number: '5.34',
     section: '5.8.1',
-    label: 'the quotient structure F[x]_{m(x)}',
+    label: 'the quotient structure F[x]ₘ₍ₓ₎',
     deps: ['lem-5.33'],
   },
   {
@@ -1568,7 +1568,7 @@ export const CONCEPT_SEEDS: readonly ConceptSeed[] = [
     kind: 'lemma',
     number: '5.34',
     section: '5.8.1',
-    label: 'size of F[x]_{m(x)} is q^d',
+    label: 'size of F[x]ₘ₍ₓ₎ is qᵈ',
     deps: ['def-5.34'],
   },
   {
@@ -1576,7 +1576,7 @@ export const CONCEPT_SEEDS: readonly ConceptSeed[] = [
     kind: 'lemma',
     number: '5.35',
     section: '5.8.1',
-    label: 'F[x]_{m(x)} is a ring',
+    label: 'F[x]ₘ₍ₓ₎ is a ring',
     deps: ['def-5.34', 'def-5.18'],
   },
   {
@@ -1584,7 +1584,7 @@ export const CONCEPT_SEEDS: readonly ConceptSeed[] = [
     kind: 'lemma',
     number: '5.36',
     section: '5.8.1',
-    label: 'invertibility in F[x]_{m(x)} ⇔ gcd with m(x) is 1',
+    label: 'invertibility in F[x]ₘ₍ₓ₎ ⇔ gcd with m(x) is 1',
     deps: ['def-5.34', 'def-5.29', 'lem-4.18'],
   },
   {
@@ -1592,7 +1592,7 @@ export const CONCEPT_SEEDS: readonly ConceptSeed[] = [
     kind: 'theorem',
     number: '5.37',
     section: '5.8.2',
-    label: 'F[x]_{m(x)} is a field ⇔ m(x) irreducible',
+    label: 'F[x]ₘ₍ₓ₎ is a field ⇔ m(x) irreducible',
     deps: ['lem-5.35', 'lem-5.36', 'def-5.28'],
   },
   {
@@ -1600,7 +1600,7 @@ export const CONCEPT_SEEDS: readonly ConceptSeed[] = [
     kind: 'theorem',
     number: '5.38',
     section: '5.8.3',
-    label: 'irreducible polynomials of every degree over GF(p) exist ⇒ fields of order p^d exist',
+    label: 'irreducible polynomials of every degree over GF(p) exist ⇒ fields of order pᵈ exist',
     deps: ['thm-5.37'],
     starred: true,
   },

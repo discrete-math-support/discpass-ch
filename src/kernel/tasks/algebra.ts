@@ -18,8 +18,8 @@ import {
 import { operationAlgebra } from '../algebra/operation';
 import * as Poly from '../algebra/polynomial';
 import type { Poly as P } from '../algebra/polynomial';
-import { factorize, mod, phi } from '../number-theory';
-import { math, table, text, type Block, type TaskGenerator } from './model';
+import { factorize, mod, modInverse, phi } from '../number-theory';
+import { byLevel, math, table, text, type Block, type TaskGenerator, type TaskPart } from './model';
 
 const pt = (a: P) => Poly.toTex(a);
 const setTex = (xs: readonly (string | number)[]) =>
@@ -66,13 +66,19 @@ export const structureTask: TaskGenerator = {
   taskTypes: ['algebra-axioms', 'group-proofs'],
   blurb:
     'Build the operation table of a custom operation on $\\mathbb{Z}_n$ and check the axioms, with counterexamples.',
-  generate: (rng, seed) => {
+  generate: (rng, seed, level) => {
+    const C = byLevel(level, {
+      'very-easy': { n: [3, 3] },
+      easy: { n: [3, 4] },
+      medium: { n: [4, 6] },
+      hard: { n: [6, 7] },
+    });
     const want = rng.pick(['group', 'group', 'monoid', 'semigroup', 'none'] as const);
     let n = 5;
     let op = { src: 'a + b', tex: 'a + b' };
     let alg = operationAlgebra(op.src, n);
     for (let attempt = 0; attempt < 300; attempt++) {
-      n = rng.int(4, 6);
+      n = rng.int(C.n[0], C.n[1]);
       op = rng.pick(OPERATIONS)(rng);
       const candidate = operationAlgebra(op.src, n);
       if (typeof candidate === 'string') continue;
@@ -177,8 +183,8 @@ export const structureTask: TaskGenerator = {
 // ───────────────────────────── ℤ*ₙ ─────────────────────────────
 
 const UNIT_MODULI = [
-  7, 9, 14, 18, 15, 16, 20, 24, 30, 11, 22, 13, 21, 26, 28, 36, 42, 17, 32, 34, 40, 48, 60, 19, 27,
-  38, 54, 25, 33, 44, 50,
+  5, 8, 10, 12, 7, 9, 14, 18, 15, 16, 20, 24, 30, 11, 22, 13, 21, 26, 28, 36, 42, 17, 32, 34, 40,
+  48, 60, 19, 27, 38, 54, 25, 33, 44, 50, 35, 39, 45, 52, 56, 70, 72, 84, 90,
 ];
 
 export const unitGroupTask: TaskGenerator = {
@@ -188,10 +194,17 @@ export const unitGroupTask: TaskGenerator = {
   taskTypes: ['cyclic-groups', 'subgroups', 'euler-phi'],
   blurb:
     'List $\\mathbb{Z}_n^*$, compute element orders, decide cyclicity, find generators and all subgroups.',
-  generate: (rng, seed) => {
+  generate: (rng, seed, level) => {
+    const C = byLevel(level, {
+      'very-easy': { phi: [4, 6], subs: 4, parts: 3 },
+      easy: { phi: [6, 8], subs: 6, parts: 4 },
+      medium: { phi: [6, 16], subs: 10, parts: 5 },
+      hard: { phi: [12, 24], subs: 16, parts: 5 },
+    });
+    const pool = UNIT_MODULI.filter((x) => phi(x) >= C.phi[0] && phi(x) <= C.phi[1]);
     // Keep the subgroup list exam-sized.
-    let n = rng.pick(UNIT_MODULI);
-    while (subgroups(znStar(n), 0).length > 10) n = rng.pick(UNIT_MODULI);
+    let n = rng.pick(pool);
+    while (subgroups(znStar(n), 0).length > C.subs) n = rng.pick(pool);
     const g = znStar(n);
     const e = 0; // index of 1
     const L = (i: number) => g.labels[i];
@@ -225,7 +238,7 @@ export const unitGroupTask: TaskGenerator = {
       generator: 'unit-group',
       seed,
       intro: [text(`Consider the group $\\langle \\mathbb{Z}_{${n}}^*; \\odot \\rangle$.`)],
-      parts: [
+      parts: (<TaskPart[]>[
         {
           label: 'a',
           prompt: [
@@ -284,7 +297,7 @@ export const unitGroupTask: TaskGenerator = {
             ),
           ],
         },
-      ],
+      ]).slice(0, C.parts),
     };
   },
 };
@@ -355,24 +368,42 @@ export const factorTask: TaskGenerator = {
   taskTypes: ['roots-irreducibility', 'polynomial-arithmetic', 'units-zerodivisors'],
   blurb:
     'Find roots, factor into irreducibles, and decide whether $\\mathrm{GF}(p)[x]_{a(x)}$ is a field.',
-  generate: (rng, seed) => {
-    const p = rng.pick([2, 3, 3, 5, 5, 7]);
+  generate: (rng, seed, level) => {
+    const C = byLevel(level, {
+      'very-easy': { primes: [2, 3], deg: [3, 3], parts: 2 },
+      easy: { primes: [2, 3, 5], deg: [3, 4], parts: 3 },
+      medium: { primes: [2, 3, 3, 5, 5, 7], deg: [3, 5], parts: 3 },
+      hard: { primes: [5, 7], deg: [4, 6], parts: 3 },
+    });
+    const p = rng.pick(C.primes);
     const shapes =
-      p === 2
+      level === 'very-easy'
         ? [
-            [1, 1, 2],
-            [1, 3],
-            [2, 2],
-            [1, 1, 3],
-            [1, 2, 2],
-          ]
-        : [
-            [1, 1, 2],
             [1, 2],
-            [1, 3],
-            [2, 2],
-            [1, 1, 1, 2],
-          ];
+            [1, 1, 1],
+          ]
+        : level === 'hard'
+          ? [
+              [2, 2],
+              [1, 2, 3],
+              [2, 3],
+              [1, 1, 2, 2],
+            ]
+          : p === 2
+            ? [
+                [1, 1, 2],
+                [1, 3],
+                [2, 2],
+                [1, 1, 3],
+                [1, 2, 2],
+              ]
+            : [
+                [1, 1, 2],
+                [1, 2],
+                [1, 3],
+                [2, 2],
+                [1, 1, 1, 2],
+              ];
     let a: P = [];
     for (let attempt = 0; attempt < 200; attempt++) {
       const shape = rng.pick(shapes);
@@ -382,7 +413,8 @@ export const factorTask: TaskGenerator = {
       });
       a = fs.reduce((acc, f) => Poly.mul(acc, f, p), [1] as P);
       const deg = Poly.degree(a);
-      if (deg >= 3 && deg <= 5 && Poly.roots(a, p).length >= 1) break;
+      if (deg >= C.deg[0] && deg <= C.deg[1] && (level === 'hard' || Poly.roots(a, p).length >= 1))
+        break;
     }
     const values = Array.from({ length: p }, (_, x) => Poly.evaluate(a, x, p));
     const rs = Poly.roots(a, p);
@@ -394,7 +426,7 @@ export const factorTask: TaskGenerator = {
       generator: 'polynomial-factorization',
       seed,
       intro: [text(`Consider the polynomial over $\\mathrm{GF}(${p})$`), math(`a(x) = ${pt(a)}`)],
-      parts: [
+      parts: (<TaskPart[]>[
         {
           label: 'a',
           prompt: [text(`Find all roots of $a(x)$ in $\\mathrm{GF}(${p})$.`)],
@@ -420,28 +452,78 @@ export const factorTask: TaskGenerator = {
             ),
           ],
         },
-      ],
+      ]).slice(0, C.parts),
     };
   },
 };
 
 // ───────────────────────────── extension fields ─────────────────────────────
 
-function polyEuclidLines(m: P, a: P, p: number): Block[] {
-  const lines: string[] = [];
-  let [r0, r1] = [m, a];
-  while (!Poly.isZero(r1)) {
+/**
+ * Extended Euclid for the inverse of c modulo m, in the "remainder as a
+ * multiple of c" form: every row satisfies r_i ≡_{m(x)} t_i(x) · c(x).
+ */
+function polyInverseSteps(m: P, c: P, p: number): { blocks: Block[]; inverse: P } {
+  const rows: string[][] = [];
+  let [r0, r1] = [m, c];
+  let [t0, t1]: P[] = [[], [1]];
+  rows.push([`$${pt(m)}$`, '', '$0$']);
+  rows.push([`$${pt(c)}$`, '', '$1$']);
+  while (Poly.degree(r1) > 0) {
     const { q, r } = Poly.divmod(r0, r1, p);
-    lines.push(
-      `${pt(r0)} = (${pt(q)}) \\cdot (${pt(r1)}) + ${Poly.isZero(r) ? '0' : `(${pt(r)})`}`,
-    );
+    const t2 = Poly.sub(t0, Poly.mul(q, t1, p), p);
+    rows.push([`$${pt(r)}$`, `$${pt(q)}$`, `$${pt(t2)}$`]);
     [r0, r1] = [r1, r];
+    [t0, t1] = [t1, t2];
   }
-  return [
-    math(
-      `\\begin{aligned} ${lines.map((l) => l.replace(' = ', ' &= ')).join(' \\\\ ')} \\end{aligned}`,
+  const k = r1[0];
+  const kInv = modInverse(k, p) as number;
+  const inverse = Poly.scale(t1, kInv, p);
+  const blocks: Block[] = [
+    text(
+      'Divide with remainder until the remainder is a constant. Track each remainder as a multiple of $' +
+        pt(c) +
+        '$ modulo $m(x)$: $r_{i+1} = r_{i-1} - q_i r_i$, so $t_{i+1} = t_{i-1} - q_i t_i$.',
+    ),
+    table(
+      [
+        'remainder $r_i$',
+        'quotient $q_i$',
+        '$t_i$ with $r_i \\equiv_{m(x)} t_i \\cdot (' + pt(c) + ')$',
+      ],
+      rows,
+    ),
+    text(
+      k === 1
+        ? `The last row reads $1 \\equiv_{m(x)} (${pt(t1)}) \\cdot (${pt(c)})$.`
+        : `The last row reads $${k} \\equiv_{m(x)} (${pt(t1)}) \\cdot (${pt(c)})$. Multiply by $${k}^{-1} = ${kInv}$ in $\\mathrm{GF}(${p})$: $1 \\equiv_{m(x)} ${kInv} \\cdot (${pt(t1)}) \\cdot (${pt(c)}) = (${pt(inverse)}) \\cdot (${pt(c)})$.`,
     ),
   ];
+  return { blocks, inverse };
+}
+
+/** x^e modulo m by repeated squaring: rows x^(2^i), then the product. */
+function polyPowerSteps(e: number, m: P, p: number): { blocks: Block[]; result: P } {
+  const bits = e.toString(2);
+  const squares: P[] = [[0, 1]];
+  for (let i = 1; i < bits.length; i++) {
+    squares.push(Poly.mulMod(squares[i - 1], squares[i - 1], m, p));
+  }
+  const used = [...bits]
+    .reverse()
+    .map((b, i) => (b === '1' ? i : -1))
+    .filter((i) => i >= 0);
+  const result = used.reduce((acc, i) => Poly.mulMod(acc, squares[i], m, p), [1] as P);
+  return {
+    blocks: [
+      math(
+        used.length === 1
+          ? `x^{${e}} = ${pt(result)} \\quad \\text{(from the table)}`
+          : `x^{${e}} = ${used.map((i) => `x^{${2 ** i}}`).join(' \\cdot ')} = ${used.map((i) => `(${pt(squares[i])})`).join(' \\cdot ')} = ${pt(result)}`,
+      ),
+    ],
+    result,
+  };
 }
 
 export const fieldTask: TaskGenerator = {
@@ -451,15 +533,46 @@ export const fieldTask: TaskGenerator = {
   taskTypes: ['extension-fields', 'roots-irreducibility', 'cyclic-groups'],
   blurb:
     'Show $m(x)$ is irreducible, multiply and invert in the extension field, and check whether $x$ generates its multiplicative group.',
-  generate: (rng, seed) => {
-    const [p, d] = rng.pick([
-      [2, 3],
-      [2, 3],
-      [3, 2],
-      [3, 3],
-      [5, 2],
-      [7, 2],
-    ] as const);
+  generate: (rng, seed, level) => {
+    const C = byLevel(level, {
+      'very-easy': {
+        fields: [
+          [2, 2],
+          [3, 2],
+        ],
+        parts: 2,
+      },
+      easy: {
+        fields: [
+          [2, 3],
+          [3, 2],
+          [5, 2],
+        ],
+        parts: 3,
+      },
+      medium: {
+        fields: [
+          [2, 3],
+          [2, 3],
+          [3, 2],
+          [3, 3],
+          [5, 2],
+          [7, 2],
+        ],
+        parts: 4,
+      },
+      hard: {
+        fields: [
+          [2, 4],
+          [2, 4],
+          [3, 3],
+          [5, 3],
+          [11, 2],
+        ],
+        parts: 4,
+      },
+    });
+    const [p, d] = rng.pick<readonly number[]>(C.fields);
     const irr = Poly.monicPolys(d, p).filter((f) => Poly.isIrreducible(f, p) && f[0] !== 0);
     const m = rng.pick(irr);
     const nonzero = Poly.quotientElements(m, p).filter((f) => !Poly.isZero(f));
@@ -470,77 +583,64 @@ export const fieldTask: TaskGenerator = {
       return f;
     };
     const a = pickElem(d - 1);
-    const b = pickElem(1);
+    let b: P;
+    // The product should actually need a reduction.
+    do b = pickElem(1);
+    while (Poly.degree(Poly.mul(a, b, p)) < d);
     const prod = Poly.mul(a, b, p);
     const prodR = Poly.divmod(prod, m, p);
     let c: P;
     do c = pickElem(1);
     while (Poly.equals(c, [0, 1]));
-    const inv = Poly.inverseMod(c, m, p) as P;
+    const { blocks: invBlocks, inverse: inv } = polyInverseSteps(m, c, p);
     const size = p ** d;
     const groupOrder = size - 1;
-    // order of x
     let ordX = 1;
     let pw: P = [0, 1];
-    const powers: P[] = [[0, 1]];
     while (!Poly.equals(pw, [1]) && ordX <= groupOrder) {
       pw = Poly.mulMod(pw, [0, 1], m, p);
-      powers.push(pw);
       ordX++;
     }
-    const primeDivs = factorize(groupOrder).map(([q]) => q);
-    const values = Array.from({ length: p }, (_, x) => Poly.evaluate(m, x, p));
+    const fac = factorize(groupOrder);
+    const primeDivs = fac.map(([q]) => q);
+    const facTex = fac.map(([q, k]) => (k === 1 ? `${q}` : `${q}^{${k}}`)).join(' \\cdot ');
+    const checks = primeDivs.map((q) => ({ q, ...polyPowerSteps(groupOrder / q, m, p) }));
+    const failing = checks.find((ch) => Poly.equals(ch.result, [1]));
     const orderSolution: Block[] =
-      ordX <= 26
+      primeDivs.length === 1 && fac[0][1] === 1
         ? [
             text(
-              `The multiplicative group has $${size} - 1 = ${groupOrder}$ elements. Compute powers of $x$ until reaching $1$:`,
-            ),
-            table(
-              ['$k$', '$x^k$'],
-              powers.map((f, k) => [`$${k + 1}$`, `$${pt(f)}$`]),
-            ),
-            text(
-              ordX === groupOrder
-                ? `$\\operatorname{ord}(x) = ${ordX}$: $x$ generates the multiplicative group (which is cyclic by Theorem 5.40).`
-                : `$\\operatorname{ord}(x) = ${ordX} < ${groupOrder}$, so $x$ does not generate the multiplicative group.`,
+              `$|F^*| = ${size} - 1 = ${groupOrder}$ is prime. By Lagrange (Theorem 5.8), $\\operatorname{ord}(x)$ divides ${groupOrder}, so it is $1$ or $${groupOrder}$. Since $x \\neq 1$, $\\operatorname{ord}(x) = ${groupOrder}$ and $x$ is a generator.`,
             ),
           ]
         : [
             text(
-              `The multiplicative group has order $${groupOrder} = ${factorize(groupOrder)
-                .map(([q, k]) => (k === 1 ? `${q}` : `${q}^{${k}}`))
-                .join(
-                  ' \\cdot ',
-                )}$. $x$ is a generator iff $x^{${groupOrder}/q} \\neq 1$ for every prime $q \\mid ${groupOrder}$:`,
+              `$|F^*| = ${size} - 1 = ${groupOrder} = ${facTex}$. By Lagrange (Theorem 5.8), $\\operatorname{ord}(x)$ divides ${groupOrder}. If it were a proper divisor, it would divide $${groupOrder}/q$ for some prime $q \\mid ${groupOrder}$. So it suffices to check $x^{${groupOrder}/q} \\neq 1$ for $q \\in ${setTex(primeDivs)}$. Square repeatedly:`,
             ),
             table(
-              ['$q$', `$x^{${groupOrder}/q}$`],
-              primeDivs.map((q) => [
-                `$${q}$`,
-                `$${pt(Poly.powMod([0, 1], groupOrder / q, m, p))}$`,
-              ]),
+              ['$i$', '$x^{2^i}$'],
+              (() => {
+                const maxE = Math.max(...primeDivs.map((q) => groupOrder / q));
+                const rows: string[][] = [];
+                let sq: P = [0, 1];
+                for (let i = 0; 2 ** i <= maxE; i++) {
+                  rows.push([`$${i}$`, i === 0 ? '$x$' : `$x^{${2 ** i}} = ${pt(sq)}$`]);
+                  sq = Poly.mulMod(sq, sq, m, p);
+                }
+                return rows;
+              })(),
             ),
+            ...checks.flatMap((ch) => ch.blocks),
             text(
-              ordX === groupOrder
-                ? `None equals $1$, so $\\operatorname{ord}(x) = ${groupOrder}$ and $x$ is a generator.`
-                : `One of them equals $1$, so $\\operatorname{ord}(x) = ${ordX} < ${groupOrder}$ and $x$ is not a generator.`,
+              failing
+                ? `$x^{${groupOrder / failing.q}} = 1$, so $\\operatorname{ord}(x) \\le ${groupOrder / failing.q} < ${groupOrder}$ (in fact $\\operatorname{ord}(x) = ${ordX}$): $x$ is not a generator.`
+                : `None of them is $1$, so $\\operatorname{ord}(x) = ${groupOrder}$ and $x$ generates $F^*$ (which is cyclic by Theorem 5.40).`,
             ),
           ];
-    const euclid = Poly.extendedGcdPoly(m, c, p);
-    return {
-      generator: 'extension-field',
-      seed,
-      intro: [text(`Let $m(x) = ${pt(m)} \\in \\mathrm{GF}(${p})[x]$.`)],
-      parts: [
-        {
-          label: 'a',
-          prompt: [
-            text(
-              `Show that $F = \\mathrm{GF}(${p})[x]_{m(x)}$ is a field. How many elements does it have?`,
-            ),
-          ],
-          solution: [
+    const values = Array.from({ length: p }, (_, x) => Poly.evaluate(m, x, p));
+    const irreducibility: Block[] =
+      d <= 3
+        ? [
             table(
               ['$\\alpha$', ...values.map((_, x) => `$${x}$`)],
               [['$m(\\alpha)$', ...values.map((v) => `$${v}$`)]],
@@ -548,40 +648,69 @@ export const fieldTask: TaskGenerator = {
             text(
               `$m(x)$ has degree ${d} and no root, so it is irreducible (Corollary 5.30), and $F$ is a field (Theorem 5.37). Its elements are the polynomials of degree $< ${d}$: $|F| = ${p}^{${d}} = ${size}$.`,
             ),
-          ],
-        },
-        {
-          label: 'b',
-          prompt: [text(`Compute $(${pt(a)}) \\cdot (${pt(b)})$ in $F$.`)],
-          solution: [
-            math(`(${pt(a)})(${pt(b)}) = ${pt(prod)}`),
-            text(
-              `Reduce modulo $m(x)$: $${pt(prod)} = (${pt(prodR.q)}) \\cdot m(x) + ${pt(prodR.r)}$.`,
-            ),
-            math(`(${pt(a)}) \\cdot (${pt(b)}) = ${pt(prodR.r)} \\text{ in } F`),
-          ],
-        },
-        {
-          label: 'c',
-          prompt: [text(`Compute the inverse of $${pt(c)}$ in $F$.`)],
-          solution: [
-            text('Extended Euclid for $m(x)$ and $' + pt(c) + '$:'),
-            ...polyEuclidLines(m, c, p),
-            text(
-              `Back-substitution gives $1 = (${pt(euclid.u)}) \\cdot m(x) + (${pt(euclid.v)}) \\cdot (${pt(c)})$, so modulo $m(x)$:`,
-            ),
-            math(`(${pt(c)})^{-1} = ${pt(inv)}`),
-            text(
-              `Check: $(${pt(c)})(${pt(inv)}) = ${pt(Poly.mul(c, inv, p))} \\equiv_{m(x)} ${pt(Poly.mulMod(c, inv, m, p))}$.`,
-            ),
-          ],
-        },
-        {
-          label: 'd',
-          prompt: [text(`Is $x$ a generator of the multiplicative group $F^*$?`)],
-          solution: orderSolution,
-        },
-      ],
+          ]
+        : (() => {
+            const quads = Poly.monicPolys(2, p).filter((f) => Poly.isIrreducible(f, p));
+            return [
+              table(
+                ['$\\alpha$', ...values.map((_, x) => `$${x}$`)],
+                [['$m(\\alpha)$', ...values.map((v) => `$${v}$`)]],
+              ),
+              text(
+                `No root, so $m(x)$ has no factor of degree 1. For degree ${d} that is not enough (Corollary 5.30 only covers degrees 2 and 3): a reducible $m(x)$ could also be a product of two irreducible quadratics. Divide by every monic irreducible quadratic:`,
+              ),
+              table(
+                ['$q(x)$', '$R_{q(x)}(m(x))$'],
+                quads.map((q) => [`$${pt(q)}$`, `$${pt(Poly.divmod(m, q, p).r)}$`]),
+              ),
+              text(
+                `No remainder is $0$, so $m(x)$ is irreducible and $F$ is a field (Theorem 5.37), with $|F| = ${p}^{${d}} = ${size}$ elements.`,
+              ),
+            ];
+          })();
+    const parts: TaskPart[] = [
+      {
+        label: 'a',
+        prompt: [
+          text(
+            `Show that $F = \\mathrm{GF}(${p})[x]_{m(x)}$ is a field. How many elements does it have?`,
+          ),
+        ],
+        solution: irreducibility,
+      },
+      {
+        label: 'b',
+        prompt: [text(`Compute $(${pt(a)}) \\cdot (${pt(b)})$ in $F$.`)],
+        solution: [
+          math(`(${pt(a)})(${pt(b)}) = ${pt(prod)}`),
+          text(
+            `Reduce modulo $m(x)$ by polynomial division: $${pt(prod)} = (${pt(prodR.q)}) \\cdot (${pt(m)}) + ${pt(prodR.r)}$.`,
+          ),
+          math(`(${pt(a)}) \\cdot (${pt(b)}) = ${pt(prodR.r)} \\text{ in } F`),
+        ],
+      },
+      {
+        label: 'c',
+        prompt: [text(`Compute the inverse of $${pt(c)}$ in $F$.`)],
+        solution: [
+          ...invBlocks,
+          math(`(${pt(c)})^{-1} = ${pt(inv)}`),
+          text(
+            `Check: $(${pt(c)})(${pt(inv)}) = ${pt(Poly.mul(c, inv, p))} \\equiv_{m(x)} ${pt(Poly.mulMod(c, inv, m, p))}$.`,
+          ),
+        ],
+      },
+      {
+        label: 'd',
+        prompt: [text(`Is $x$ a generator of the multiplicative group $F^*$?`)],
+        solution: orderSolution,
+      },
+    ];
+    return {
+      generator: 'extension-field',
+      seed,
+      intro: [text(`Let $m(x) = ${pt(m)} \\in \\mathrm{GF}(${p})[x]$.`)],
+      parts: parts.slice(0, C.parts),
     };
   },
 };

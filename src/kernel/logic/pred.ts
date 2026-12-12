@@ -178,6 +178,77 @@ export function freeVariables(f: PFormula): string[] {
   ].sort();
 }
 
+export interface SymbolInfo {
+  readonly name: string;
+  readonly arity: number;
+}
+
+/**
+ * The free symbols of a formula (§6.6.3): all predicate symbols, all function
+ * symbols (constants are 0-ary function symbols), and all variables with a
+ * free occurrence. Each list is sorted by name.
+ */
+export interface FreeSymbols {
+  readonly predicates: readonly SymbolInfo[];
+  readonly functions: readonly SymbolInfo[];
+  readonly variables: readonly string[];
+}
+
+export function freeSymbols(f: PFormula): FreeSymbols {
+  const preds = new Map<string, number>();
+  const fns = new Map<string, number>();
+  const terms = (ts: readonly Term[]) => {
+    for (const t of ts)
+      if (t.kind === 'fn') {
+        fns.set(t.name, t.args.length);
+        terms(t.args);
+      }
+  };
+  const walk = (g: PFormula): void => {
+    switch (g.kind) {
+      case 'pred':
+        preds.set(g.name, g.args.length);
+        terms(g.args);
+        break;
+      case 'not':
+      case 'forall':
+      case 'exists':
+        walk(g.f);
+        break;
+      default:
+        walk(g.l);
+        walk(g.r);
+    }
+  };
+  walk(f);
+  const list = (m: Map<string, number>) =>
+    [...m].map(([name, arity]) => ({ name, arity })).sort((a, b) => a.name.localeCompare(b.name));
+  return { predicates: list(preds), functions: list(fns), variables: freeVariables(f) };
+}
+
+/** All free symbol names: predicates, then functions, then variables. */
+export function freeSymbolNames(f: PFormula): string[] {
+  const s = freeSymbols(f);
+  return [...s.predicates.map((p) => p.name), ...s.functions.map((x) => x.name), ...s.variables];
+}
+
+/** Rich-text sentence listing the free symbols by kind. */
+export function freeSymbolsText(f: PFormula): string {
+  const s = freeSymbols(f);
+  const ar = (x: SymbolInfo) => `$${x.name}$ (arity ${x.arity})`;
+  const consts = s.functions.filter((x) => x.arity === 0);
+  const fns = s.functions.filter((x) => x.arity > 0);
+  const parts = [
+    `predicate symbols ${s.predicates.map(ar).join(', ')}`,
+    ...(fns.length ? [`function symbols ${fns.map(ar).join(', ')}`] : []),
+    ...(consts.length ? [`constants ${consts.map((c) => `$${c.name}$`).join(', ')}`] : []),
+    s.variables.length
+      ? `the variable${s.variables.length === 1 ? '' : 's'} ${s.variables.map((v) => `$${v}$`).join(', ')} (free occurrences)`
+      : 'no variable (every variable occurrence is bound)',
+  ];
+  return parts.join('; ');
+}
+
 const termTex = (t: Term): string =>
   t.kind === 'var'
     ? t.name
@@ -185,21 +256,25 @@ const termTex = (t: Term): string =>
       ? t.name
       : `${t.name}(${t.args.map(termTex).join(', ')})`;
 
-/** TeX with free variable occurrences highlighted (as \underline). */
+/**
+ * TeX; with `highlightFree`, every free symbol occurrence (predicate and
+ * function symbols, free variable occurrences) is underlined and bold.
+ */
 export function predicateTex(f: PFormula, highlightFree = false): string {
   const occ = new Map(variableOccurrences(f).map((o) => [o.id, o]));
+  const mark = (name: string) => (highlightFree ? `\\underline{\\boldsymbol{${name}}}` : name);
   const tt = (t: Term): string =>
     t.kind === 'var'
       ? highlightFree && occ.get(t.id)?.free
-        ? `\\underline{\\boldsymbol{${t.name}}}`
+        ? mark(t.name)
         : t.name
       : t.args.length === 0
-        ? t.name
-        : `${t.name}(${t.args.map(tt).join(', ')})`;
+        ? mark(t.name)
+        : `${mark(t.name)}(${t.args.map(tt).join(', ')})`;
   const go = (g: PFormula, top = false): string => {
     switch (g.kind) {
       case 'pred':
-        return g.args.length ? `${g.name}(${g.args.map(tt).join(', ')})` : g.name;
+        return g.args.length ? `${mark(g.name)}(${g.args.map(tt).join(', ')})` : mark(g.name);
       case 'not':
         return `\\neg ${go(g.f)}`;
       case 'forall':

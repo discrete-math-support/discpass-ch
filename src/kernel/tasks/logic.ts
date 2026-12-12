@@ -5,8 +5,25 @@
 import type { Rng } from '../core';
 import * as P from '../logic/prop';
 import type { Clause, Formula } from '../logic/prop';
-import { freeVariables, predicateTex, type PFormula, type Term } from '../logic/pred';
-import { chain, math, table, text, type Block, type ChainLine, type TaskGenerator } from './model';
+import {
+  freeSymbolsText,
+  freeVariables,
+  predicateTex,
+  type PFormula,
+  type Term,
+} from '../logic/pred';
+import {
+  byLevel,
+  chain,
+  math,
+  table,
+  text,
+  type Block,
+  type ChainLine,
+  type Level,
+  type TaskGenerator,
+  type TaskPart,
+} from './model';
 
 // ───────────────────────────── helpers ─────────────────────────────
 
@@ -81,6 +98,35 @@ function dedupeClauses(cs: readonly Clause[]): Clause[] {
 
 const setTex = (fs: readonly Formula[]) => `\\{${fs.map(tex).join(',\\ ')}\\}`;
 
+/**
+ * Fully parenthesised TeX (outermost parentheses dropped). Derivation rules
+ * act on the exact syntax, so ∨ and ∧ chains must not hide their grouping.
+ */
+function texP(f: Formula, top = true): string {
+  const op = { and: '\\wedge', or: '\\vee', imp: '\\rightarrow', iff: '\\leftrightarrow' };
+  switch (f.kind) {
+    case 'atom':
+      return f.name;
+    case 'const':
+      return f.value ? '\\top' : '\\bot';
+    case 'not':
+      return `\\neg ${texP(f.f, false)}`;
+    default: {
+      const s = `${texP(f.l, false)} ${op[f.kind]} ${texP(f.r, false)}`;
+      return top ? s : `(${s})`;
+    }
+  }
+}
+
+/** `name = {…}`, broken into lines of `perLine` formulas when long (phones!). */
+function setDisplay(name: string, items: readonly string[], perLine = 2): string {
+  if (items.length <= 3) return `${name} = \\{${items.join(',\\ ')}\\}`;
+  const lines: string[] = [];
+  for (let i = 0; i < items.length; i += perLine)
+    lines.push(items.slice(i, i + perLine).join(',\\ '));
+  return `\\begin{aligned} ${name} = \\{\\, & ${lines.join(', \\\\ & ')} \\,\\} \\end{aligned}`;
+}
+
 function cnfChain(f: Formula): { block: Block; clauses: Clause[] } {
   const steps = P.cnfSteps(f);
   const lines: ChainLine[] = steps.map((s, i) => ({
@@ -99,14 +145,75 @@ interface ResolutionInstance {
   readonly proof: NonNullable<ReturnType<typeof P.refute>>;
 }
 
-function resolutionInstance(rng: Rng): ResolutionInstance {
-  for (let attempt = 0; attempt < 5000; attempt++) {
-    const atoms = rng.chance(0.5) ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
-    const k = rng.int(2, 3);
-    const premises = Array.from({ length: k }, () => randomFormula(rng, atoms, 2));
-    const goal = randomFormula(rng, atoms, rng.int(1, 2));
+/**
+ * Resolution has three levels: "Easy" (very-easy: formulas already clauses),
+ * "Exam level" (medium: almost clause form, at most one simple rewrite per
+ * formula) and "Impossible" (hard: arbitrary formulas, long refutations).
+ */
+const RESOLUTION_LEVELS = {
+  'very-easy': { atoms4: 0, k: [2, 3], maxSize: 7, clauses: [3, 6], width: 3, steps: [2, 4] },
+  easy: { atoms4: 0.3, k: [2, 3], maxSize: 9, clauses: [4, 7], width: 3, steps: [3, 5] },
+  medium: { atoms4: 0.5, k: [2, 3], maxSize: 9, clauses: [5, 8], width: 3, steps: [3, 6] },
+  hard: { atoms4: 1, k: [3, 3], maxSize: 9, clauses: [7, 12], width: 4, steps: [6, 12] },
+} as const;
+
+const lit = (rng: Rng, a: string): Formula => (rng.chance(0.45) ? neg(atom(a)) : atom(a));
+const disj = (fs: readonly Formula[]) => fs.reduce((x, y) => bin('or', x, y));
+
+/** A random clause over distinct atoms, as a list of literal formulas. */
+function randomClause(rng: Rng, atoms: readonly string[], min: number, max: number): Formula[] {
+  return rng
+    .shuffle(atoms)
+    .slice(0, rng.int(min, max))
+    .map((a) => lit(rng, a));
+}
+
+/**
+ * A formula that is (almost) in clause form, as in exam resolution tasks:
+ * a conjunction of clauses, where on exam level at most one clause is
+ * written as an implication or as a negated conjunction.
+ */
+function nearCnfFormula(rng: Rng, atoms: readonly string[], level: Level): Formula {
+  const n = rng.int(1, 2);
+  const clauses = Array.from({ length: n }, () => randomClause(rng, atoms, 1, 3));
+  const rewrite = level === 'medium' ? rng.int(-1, n - 1) : -1;
+  const shown = clauses.map((c, i) => {
+    if (i !== rewrite || c.length < 2) return disj(c);
+    const [first, ...rest] = c;
+    // ¬A ∨ R  is shown as  A → R;  ¬A ∨ ¬B  as  ¬(A ∧ B).
+    if (
+      rest.every((x) => x.kind === 'not') &&
+      first.kind === 'not' &&
+      c.length === 2 &&
+      rng.chance(0.5)
+    )
+      return neg(bin('and', neg(first), neg(rest[0])));
+    return bin('imp', neg(first), disj(rest));
+  });
+  return shown.reduce((x, y) => bin('and', x, y));
+}
+
+/** A simple goal: a literal, or two literals joined by ∧, ∨ or →. */
+function simpleGoal(rng: Rng, atoms: readonly string[], level: Level): Formula {
+  if (level === 'very-easy' || rng.chance(0.3)) return lit(rng, rng.pick(atoms));
+  const [a, b] = rng.shuffle(atoms);
+  const op = rng.pick(['and', 'or', 'imp'] as const);
+  return bin(op, op === 'imp' ? atom(a) : lit(rng, a), lit(rng, b));
+}
+
+function resolutionInstance(rng: Rng, level: Level): ResolutionInstance {
+  const C = RESOLUTION_LEVELS[level];
+  const nearCnf = level !== 'hard';
+  for (let attempt = 0; attempt < 8000; attempt++) {
+    const atoms = rng.chance(C.atoms4) ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C'];
+    const k = rng.int(C.k[0], C.k[1]);
+    const premises = Array.from({ length: k }, () =>
+      nearCnf ? nearCnfFormula(rng, atoms, level) : randomFormula(rng, atoms, 2),
+    );
+    const goal = nearCnf ? simpleGoal(rng, atoms, level) : randomFormula(rng, atoms, rng.int(1, 2));
+    if (premises.some(hasTrivialBinary)) continue;
     if (P.atoms(...premises, goal).length !== atoms.length) continue;
-    if (premises.some((p) => size(p) > 8) || size(goal) > 6) continue;
+    if (premises.some((p) => size(p) > (nearCnf ? 12 : C.maxSize)) || size(goal) > 6) continue;
     if (!P.entails(premises, goal).holds) continue;
     if (P.tautology(goal).holds) continue;
     if (P.satisfying(conj(premises)) === undefined) continue;
@@ -124,9 +231,14 @@ function resolutionInstance(rng: Rng): ResolutionInstance {
       ...premises.flatMap((p) => P.clauseSetOf(p)),
       ...P.clauseSetOf(neg(goal)),
     ]);
-    if (clauses.length < 4 || clauses.length > 9 || clauses.some((c) => c.length > 3)) continue;
+    if (
+      clauses.length < C.clauses[0] ||
+      clauses.length > C.clauses[1] ||
+      clauses.some((c) => c.length > C.width)
+    )
+      continue;
     const proof = P.refute(clauses);
-    if (!proof || proof.steps.length < 3 || proof.steps.length > 8) continue;
+    if (!proof || proof.steps.length < C.steps[0] || proof.steps.length > C.steps[1]) continue;
     return { premises, goal, clauses, proof };
   }
   // Deterministic fallback (practically unreachable).
@@ -143,14 +255,28 @@ export const resolutionTask: TaskGenerator = {
   id: 'resolution-proof',
   title: 'Resolution proof',
   chapter: 6,
+  levels: ['very-easy', 'medium', 'hard'],
+  levelText: {
+    'very-easy': { label: 'Easy', hint: 'The formulas are already clauses.' },
+    medium: {
+      label: 'Exam level',
+      hint: 'Almost in clause form, as in the exam: at most one small rewrite per formula.',
+    },
+    hard: {
+      label: 'Impossible',
+      hint: 'Far beyond the exam: arbitrary formulas and long refutations.',
+    },
+  },
   taskTypes: ['resolution', 'normal-forms'],
   blurb:
     'Convert to clause form and derive $\\emptyset$ to prove a consequence, a tautology or unsatisfiability.',
-  generate: (rng, seed) => {
-    const inst = resolutionInstance(rng);
-    const variant = rng.pick(['consequence', 'consequence', 'tautology', 'unsat'] as const);
+  generate: (rng, seed, level) => {
+    const inst = resolutionInstance(rng, level);
+    const variant =
+      level === 'very-easy'
+        ? rng.pick(['consequence', 'unsat'] as const)
+        : rng.pick(['consequence', 'consequence', 'tautology', 'unsat'] as const);
     const names = inst.premises.map((_, i) => `F_{${i + 1}}`);
-    const defs = inst.premises.map((p, i) => `${names[i]} = ${tex(p)}`);
 
     let intro: Block[];
     let goalText: string;
@@ -159,7 +285,9 @@ export const resolutionTask: TaskGenerator = {
     if (variant === 'consequence') {
       intro = [
         text('Consider the following formulas:'),
-        math(`${defs.join(',\\qquad ')},\\qquad G = ${tex(inst.goal)}`),
+        math(
+          `\\begin{aligned} ${[...inst.premises.map((p, i) => `${names[i]} &= ${tex(p)}`), `G &= ${tex(inst.goal)}`].join(' \\\\ ')} \\end{aligned}`,
+        ),
       ];
       goalText = `Use the resolution calculus to show that $\\{${names.join(', ')}\\} \\models G$.`;
       reduction = `By Lemma 6.3, $\\{${names.join(', ')}\\} \\models G$ holds iff $\\{${names.join(', ')}, \\neg G\\}$ is unsatisfiable, and by Theorem 6.6 that is the case iff $\\emptyset$ can be derived from its clause set. So we convert $${names.join('$, $')}$ and $\\neg G$ to CNF.`;
@@ -177,8 +305,16 @@ export const resolutionTask: TaskGenerator = {
         { label: `\\text{conjunct } ${inst.premises.length + 1}`, f: neg(inst.goal) },
       ];
     } else {
-      const all = [...inst.premises, neg(inst.goal)];
-      intro = [text('Consider the set of formulas'), math(`M = ${setTex(all)}`)];
+      // On easy and exam level the negated goal is listed already simplified.
+      const negGoal =
+        level === 'hard'
+          ? neg(inst.goal)
+          : (() => {
+              const st = P.cnfSteps(neg(inst.goal));
+              return st[st.length - 1].formula;
+            })();
+      const all = [...inst.premises, negGoal];
+      intro = [text('Consider the set of formulas'), math(setDisplay('M', all.map(tex)))];
       goalText = 'Use the resolution calculus to show that $M$ is unsatisfiable.';
       reduction =
         'By Theorem 6.6, $M$ is unsatisfiable iff $\\mathcal{K}(M) \\vdash_{\\mathrm{Res}} \\emptyset$. First convert each formula to CNF.';
@@ -338,7 +474,7 @@ function match(pattern: Formula, f: Formula, s: Map<string, Formula>): boolean {
 }
 
 const ruleTex = (r: Rule, name?: string) =>
-  `\\{${r.premises.map(tex).join(', ')}\\} \\vdash${name ? `_{${name}}` : ''} ${tex(r.conclusion)}`;
+  `\\{${r.premises.map((f) => texP(f)).join(', ')}\\} \\vdash${name ? `_{${name}}` : ''} ${texP(r.conclusion)}`;
 
 function randomPiece(rng: Rng, atoms: readonly string[]): Formula {
   const roll = rng.next();
@@ -358,7 +494,12 @@ interface DNode {
   depth: number;
 }
 
-function buildDerivation(rng: Rng, rules: readonly Rule[], target: number): DNode | undefined {
+function buildDerivation(
+  rng: Rng,
+  rules: readonly Rule[],
+  target: number,
+  maxDepth: number,
+): DNode | undefined {
   const atoms = ['A', 'B', 'C', 'D'];
   const fill = (r: Rule, s: Map<string, Formula>) => {
     for (const p of r.premises)
@@ -391,10 +532,9 @@ function buildDerivation(rng: Rng, rules: readonly Rule[], target: number): DNod
       else n.children.forEach(walk);
     };
     walk(root);
-    const leaf = rng.pick(
-      leaves.filter((l) => l.depth < 4).length ? leaves.filter((l) => l.depth < 4) : leaves,
-    );
-    if (leaf.depth >= 4) break;
+    const open = leaves.filter((l) => l.depth < maxDepth);
+    if (open.length === 0) break;
+    const leaf = rng.pick(open);
     const order = rng.shuffle(rules.map((_, i) => i));
     for (const ri of order) {
       const s = new Map<string, Formula>();
@@ -414,7 +554,7 @@ function buildDerivation(rng: Rng, rules: readonly Rule[], target: number): DNod
 }
 
 /** No trivial formulas, and no formula is used (transitively) to derive itself. */
-function derivationIsClean(root: DNode): boolean {
+function derivationIsClean(root: DNode, maxUnique: number): boolean {
   const below = (n: DNode): Set<string> => {
     const out = new Set<string>();
     const walk = (m: DNode) => {
@@ -426,7 +566,7 @@ function derivationIsClean(root: DNode): boolean {
   };
   const all = below(root);
   all.add(tex(root.formula));
-  if (all.size > 10) return false;
+  if (all.size > maxUnique) return false;
   const check = (n: DNode): boolean =>
     !hasTrivialBinary(n.formula) &&
     (n.children.length === 0 || !below(n).has(tex(n.formula))) &&
@@ -441,28 +581,49 @@ export const calculusTask: TaskGenerator = {
   taskTypes: ['calculus-derivations', 'calculus-soundness'],
   blurb:
     'Derive a formula from premises with a small set of derivation rules, then decide whether another rule is correct.',
-  generate: (rng, seed) => {
+  generate: (rng, seed, level) => {
+    const C = byLevel(level, {
+      // steps = rule applications in the final derivation (exam: at most 5).
+      'very-easy': { rules: [3, 3], steps: [2, 2], leaves: [2, 3], unique: 6, depth: 2 },
+      easy: { rules: [3, 3], steps: [2, 3], leaves: [2, 4], unique: 7, depth: 3 },
+      medium: { rules: [3, 4], steps: [3, 5], leaves: [2, 5], unique: 9, depth: 4 },
+      hard: { rules: [4, 5], steps: [6, 8], leaves: [3, 7], unique: 14, depth: 5 },
+    });
     let root: DNode | undefined;
     let chosen: number[] = [];
-    for (let attempt = 0; attempt < 400 && !root; attempt++) {
-      chosen = rng.shuffle(DERIVATION_RULES.map((_, i) => i)).slice(0, rng.int(3, 4));
+    for (let attempt = 0; attempt < 600 && !root; attempt++) {
+      chosen = rng
+        .shuffle(DERIVATION_RULES.map((_, i) => i))
+        .slice(0, rng.int(C.rules[0], C.rules[1]));
       const candidate = buildDerivation(
         rng,
         chosen.map((i) => DERIVATION_RULES[i]),
-        rng.int(4, 6),
+        rng.int(C.steps[0], C.steps[1]),
+        C.depth,
       );
       if (!candidate) continue;
       const used = new Set<number>();
       const leaves = new Set<string>();
+      const applied = new Set<string>();
       const walk = (n: DNode) => {
-        if (n.rule !== undefined) used.add(n.rule);
+        if (n.rule !== undefined) {
+          used.add(n.rule);
+          applied.add(tex(n.formula));
+        }
         if (n.children.length === 0) leaves.add(tex(n.formula));
         n.children.forEach(walk);
       };
       walk(candidate);
-      if (used.size < 2 || leaves.size < 2 || leaves.size > 6 || leaves.has(tex(candidate.formula)))
+      if (
+        applied.size < C.steps[0] ||
+        applied.size > C.steps[1] ||
+        used.size < 2 ||
+        leaves.size < C.leaves[0] ||
+        leaves.size > C.leaves[1] ||
+        leaves.has(tex(candidate.formula))
+      )
         continue;
-      if (!derivationIsClean(candidate)) continue;
+      if (!derivationIsClean(candidate, C.unique)) continue;
       root = candidate;
     }
     const tree = root as DNode;
@@ -488,7 +649,7 @@ export const calculusTask: TaskGenerator = {
         lines.push({
           f: n.formula,
           why: `$R_{${n.rule + 1}}$ on ${refs.map((x) => `(${x})`).join(', ')} with $${vars
-            .map((v) => `${v} := ${tex(s.get(v) as Formula)}`)
+            .map((v) => `${v} := ${texP(s.get(v) as Formula)}`)
             .join(',\\ ')}$`,
         });
       }
@@ -513,8 +674,8 @@ export const calculusTask: TaskGenerator = {
     ]);
     const head = [
       ...vars.map((v) => `$${v}$`),
-      ...cand.premises.map((p) => `$${tex(p)}$`),
-      `$${tex(cand.conclusion)}$`,
+      ...cand.premises.map((p) => `$${texP(p)}$`),
+      `$${texP(cand.conclusion)}$`,
     ];
     const correctnessSolution: Block[] = verdict.holds
       ? [
@@ -550,21 +711,29 @@ export const calculusTask: TaskGenerator = {
           `\\begin{array}{l} ${rules.map((r, i) => ruleTex(r, `R_{${i + 1}}`)).join(' \\\\[4pt] ')} \\end{array}`,
         ),
         text('Let'),
-        math(`M = ${setTex(shownM)}`),
+        math(
+          setDisplay(
+            'M',
+            shownM.map((f) => texP(f)),
+          ),
+        ),
+        text(
+          'Formulas are written with all parentheses. A rule applies only to the exact syntactic form: $(A \\vee B) \\vee C$ and $A \\vee (B \\vee C)$ are different formulas here.',
+        ),
       ],
       parts: [
         {
           label: 'a',
           prompt: [
             text(
-              `Show that $M \\vdash_K ${tex(tree.formula)}$. Give the derivation as a numbered list; for each step, name the rule, the formulas it is applied to, and the instantiation of $F$, $G$, $H$.`,
+              `Show that $M \\vdash_K ${texP(tree.formula)}$. Give the derivation as a numbered list; for each step, name the rule, the formulas it is applied to, and the instantiation of $F$, $G$, $H$.`,
             ),
           ],
           solution: [
             text('Work backwards from the goal and ask which rule can produce it. One derivation:'),
             table(
               ['', 'Formula', 'Justification'],
-              lines.map((l, i) => [`(${i + 1})`, `$${tex(l.f)}$`, l.why]),
+              lines.map((l, i) => [`(${i + 1})`, `$${texP(l.f)}$`, l.why]),
             ),
             text(
               'Derivations with a different order, or with other rules, are just as correct as long as each step is an exact syntactic instance of a rule.',
@@ -724,13 +893,15 @@ function prenexStep(f: PFormula): { f: PFormula; why: string } | undefined {
   const pushNeg = (g: PFormula): { f: PFormula; why: string } | undefined => {
     if (g.kind === 'not' && hasQuantifier(g.f)) {
       const h = g.f;
-      if (h.kind === 'forall') return { f: pq('exists', h.v, pnot(h.f)), why: 'Lemma 6.7 1)' };
-      if (h.kind === 'exists') return { f: pq('forall', h.v, pnot(h.f)), why: 'Lemma 6.7 2)' };
-      if (h.kind === 'not') return { f: h.f, why: 'double negation (Lemma 6.1 7))' };
+      if (h.kind === 'forall')
+        return { f: pq('exists', h.v, pnot(h.f)), why: 'Lemma 6.7, rule 1)' };
+      if (h.kind === 'exists')
+        return { f: pq('forall', h.v, pnot(h.f)), why: 'Lemma 6.7, rule 2)' };
+      if (h.kind === 'not') return { f: h.f, why: 'double negation; Lemma 6.1, rule 7)' };
       if (h.kind === 'and')
-        return { f: pbin('or', pnot(h.l), pnot(h.r)), why: 'de Morgan (Lemma 6.1 8))' };
+        return { f: pbin('or', pnot(h.l), pnot(h.r)), why: 'de Morgan; Lemma 6.1, rule 8)' };
       if (h.kind === 'or')
-        return { f: pbin('and', pnot(h.l), pnot(h.r)), why: 'de Morgan (Lemma 6.1 8))' };
+        return { f: pbin('and', pnot(h.l), pnot(h.r)), why: 'de Morgan; Lemma 6.1, rule 8)' };
     }
     return descend(g, pushNeg);
   };
@@ -741,12 +912,12 @@ function prenexStep(f: PFormula): { f: PFormula; why: string } | undefined {
       if (g.l.kind === 'forall' || g.l.kind === 'exists')
         return {
           f: pq(g.l.kind, g.l.v, pbin(g.kind, g.l.f, g.r)),
-          why: `Lemma 6.7 ${num(g.l.kind)})`,
+          why: `Lemma 6.7, rule ${num(g.l.kind)})`,
         };
       if (g.r.kind === 'forall' || g.r.kind === 'exists')
         return {
           f: pq(g.r.kind, g.r.v, pbin(g.kind, g.l, g.r.f)),
-          why: `Lemma 6.7 ${num(g.r.kind)}) with commutativity (Lemma 6.1 2))`,
+          why: `Lemma 6.7, rule ${num(g.r.kind)}), with commutativity; Lemma 6.1, rule 2)`,
         };
     }
     return descend(g, pull);
@@ -779,22 +950,30 @@ function descend(
   }
 }
 
-function prenexFormula(rng: Rng): PFormula {
+function prenexFormula(rng: Rng, level: Level): PFormula {
+  const C = byLevel(level, {
+    'very-easy': { leftDepth: 0, rightQ: 0, neg: 0, q: [1, 2], clash: false },
+    easy: { leftDepth: 1, rightQ: 0.5, neg: 0.3, q: [2, 2], clash: false },
+    medium: { leftDepth: 1, rightQ: 0.75, neg: 0.45, q: [2, 3], clash: true },
+    hard: { leftDepth: 2, rightQ: 1, neg: 0.6, q: [3, 4], clash: true },
+  });
   for (let attempt = 0; ; attempt++) {
     const preds = ['P', 'Q', 'R', 'S'];
-    const left = randomQuantBlock(rng, preds, 1);
-    const rightQ = rng.chance(0.75);
+    const left = randomQuantBlock(rng, preds, C.leftDepth);
+    const rightQ = rng.chance(C.rightQ);
     const right = rightQ
-      ? randomQuantBlock(rng, preds, 0)
+      ? randomQuantBlock(rng, preds, level === 'hard' ? 1 : 0)
       : pp(preds.shift() ?? 'S', rng.pick(['x', 'y']));
-    const l = rng.chance(0.45) ? pnot(left) : left;
+    const l = rng.chance(C.neg) ? pnot(left) : left;
     const r = rightQ && rng.chance(0.3) ? pnot(right) : right;
-    const f = pbin(rng.pick(['imp', 'imp', 'and', 'or'] as const), l, r);
+    const ops =
+      level === 'very-easy' ? (['and', 'or'] as const) : (['imp', 'imp', 'and', 'or'] as const);
+    const f = pbin(rng.pick(ops), l, r);
     const q = countQuantifiers(f);
     const names = binderNames(f);
     const clash =
       new Set(names).size < names.length || names.some((n) => freeVariables(f).includes(n));
-    if (q >= 2 && q <= 3 && (clash || attempt > 30)) return f;
+    if (q >= C.q[0] && q <= C.q[1] && (clash || !C.clash || attempt > 30)) return f;
   }
 }
 
@@ -805,9 +984,8 @@ export const prenexTask: TaskGenerator = {
   taskTypes: ['prenex-form', 'free-variables'],
   blurb:
     'Identify free variables, rectify, and transform a predicate formula into prenex form step by step.',
-  generate: (rng, seed) => {
-    const f = prenexFormula(rng);
-    const free = freeVariables(f);
+  generate: (rng, seed, level) => {
+    const f = prenexFormula(rng, level);
     const lines: ChainLine[] = [{ tex: predicateTex(f) }];
     const r = rectify(f);
     if (predicateTex(r) !== predicateTex(f))
@@ -821,10 +999,7 @@ export const prenexTask: TaskGenerator = {
       g = next.f;
       lines.push({ tex: predicateTex(g), why: next.why });
     }
-    const freeText =
-      free.length === 0
-        ? 'No variable occurs free: every occurrence is in the scope of a quantifier for it.'
-        : `Free: $${free.join(', ')}$ — at least one occurrence of ${free.length === 1 ? 'it lies' : 'each lies'} outside the scope of any quantifier binding that name. Free occurrences are underlined:`;
+    const freeText = `Free symbols: ${freeSymbolsText(f)}. Predicate symbols are always free (§6.6.3); a variable occurrence is free if it lies outside the scope of every quantifier for that name. Free symbols are underlined:`;
     return {
       generator: 'prenex-form',
       seed,
@@ -832,8 +1007,8 @@ export const prenexTask: TaskGenerator = {
       parts: [
         {
           label: 'a',
-          prompt: [text('Which variables occur free in $F$?')],
-          solution: [text(freeText), ...(free.length ? [math(predicateTex(f, true))] : [])],
+          prompt: [text('Which symbols occur free in $F$?')],
+          solution: [text(freeText), math(predicateTex(f, true))],
         },
         {
           label: 'b',
@@ -863,15 +1038,23 @@ export const normalFormTask: TaskGenerator = {
   taskTypes: ['normal-forms', 'propositional-semantics'],
   blurb:
     'Compute the function table, read off canonical normal forms, and derive a CNF by equivalence transformations.',
-  generate: (rng, seed) => {
+  generate: (rng, seed, level) => {
+    const C = byLevel(level, {
+      'very-easy': { atoms: ['A', 'B'], depth: 2, size: [4, 6], ones: [1, 3], steps: [2, 4] },
+      easy: { atoms: ['A', 'B', 'C'], depth: 2, size: [5, 7], ones: [2, 6], steps: [2, 4] },
+      medium: { atoms: ['A', 'B', 'C'], depth: 3, size: [6, 9], ones: [2, 6], steps: [3, 5] },
+      hard: { atoms: ['A', 'B', 'C', 'D'], depth: 3, size: [10, 14], ones: [4, 12], steps: [5, 9] },
+    });
+    const rows = 2 ** C.atoms.length;
     let f: Formula = atom('A');
-    for (let attempt = 0; attempt < 2000; attempt++) {
-      f = randomFormula(rng, ['A', 'B', 'C'], 3);
-      if (P.atoms(f).length !== 3 || size(f) > 11 || size(f) < 7) continue;
+    for (let attempt = 0; attempt < 3000; attempt++) {
+      f = randomFormula(rng, C.atoms, C.depth);
+      if (P.atoms(f).length !== C.atoms.length || size(f) > C.size[1] || size(f) < C.size[0])
+        continue;
       const ones = P.truthTable([f]).rows.filter((r) => r.values[0]).length;
-      if (ones < 2 || ones > 6) continue;
+      if (ones < C.ones[0] || ones > C.ones[1]) continue;
       const steps = P.cnfSteps(f);
-      if (steps.length < 3) continue;
+      if (steps.length < C.steps[0] || steps.length > C.steps[1]) continue;
       break;
     }
     const tt = P.truthTable([f]);
@@ -888,13 +1071,13 @@ export const normalFormTask: TaskGenerator = {
           prompt: [text('Give the function table of $F$. Is $F$ satisfiable? Is it a tautology?')],
           solution: [
             table(
-              ['$A$', '$B$', '$C$', '$F$'],
+              [...tt.atoms.map((a) => `$${a}$`), '$F$'],
               tt.rows.map((r) => [
                 ...tt.atoms.map((a) => bit(r.assignment.get(a) ?? false)),
                 bit(r.values[0]),
               ]),
             ),
-            text(`$F$ is true in ${ones} of 8 rows: satisfiable, but not a tautology.`),
+            text(`$F$ is true in ${ones} of ${rows} rows: satisfiable, but not a tautology.`),
           ],
         },
         {

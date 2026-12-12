@@ -502,7 +502,7 @@ export function negationNormalForm(f: Formula): Formula {
   }
 }
 
-/** Distributes ∨ over ∧ (Lemma 6.1 6)); expects negation normal form. */
+/** Distributes ∨ over ∧ (Lemma 6.1, rule 6)); expects negation normal form. */
 export function distributeOr(f: Formula): Formula {
   if (f.kind === 'and') return bin('and', distributeOr(f.l), distributeOr(f.r));
   if (f.kind !== 'or') return f;
@@ -522,32 +522,149 @@ function cnfFromLiterals(clauses: readonly (readonly Formula[])[]): Formula {
   return clauses.map(clauseFormula).reduce((acc, c) => bin('and', acc, c));
 }
 
+/** Citation of rules of Lemma 6.1 in the script's style: "Lemma 6.1, rules 8), 7)". */
+const lemma61 = (...rules: number[]) =>
+  `Lemma 6.1, rule${rules.length > 1 ? 's' : ''} ${rules.map((r) => `${r})`).join(', ')}`;
+
 /**
- * CNF by equivalence transformations, as a list of intermediate formulas:
- * eliminate → / ↔, push negations inwards, distribute, then tidy up
- * (duplicate literals, tautological and duplicate clauses). Steps that do
- * not change the formula are omitted.
+ * One parallel round of pushing negations inwards: every outermost negation
+ * of a non-atom is rewritten once (de Morgan or double negation), as in
+ * Example 6.15 of the script. Returns which rules were used.
+ */
+function pushNegationsOnce(f: Formula, used: Set<number>): Formula {
+  switch (f.kind) {
+    case 'atom':
+    case 'const':
+      return f;
+    case 'not': {
+      const g = f.f;
+      if (g.kind === 'atom') return f;
+      if (g.kind === 'const') return { kind: 'const', value: !g.value };
+      if (g.kind === 'not') {
+        used.add(7);
+        return g.f;
+      }
+      if (g.kind === 'and' || g.kind === 'or') {
+        used.add(8);
+        return bin(g.kind === 'and' ? 'or' : 'and', not(g.l), not(g.r));
+      }
+      return not(pushNegationsOnce(g, used));
+    }
+    case 'imp':
+    case 'iff':
+      return f;
+    default:
+      return bin(f.kind, pushNegationsOnce(f.l, used), pushNegationsOnce(f.r, used));
+  }
+}
+
+/**
+ * One parallel round of the distributive law F ∨ (G ∧ H) ≡ (F ∨ G) ∧ (F ∨ H):
+ * applied once at every outermost ∨ that has a ∧ directly below it.
+ */
+function distributeOnce(f: Formula, used: Set<number>): Formula {
+  if (f.kind === 'and') return bin('and', distributeOnce(f.l, used), distributeOnce(f.r, used));
+  if (f.kind !== 'or') return f;
+  if (f.r.kind === 'and') {
+    used.add(6);
+    return bin('and', bin('or', f.l, f.r.l), bin('or', f.l, f.r.r));
+  }
+  if (f.l.kind === 'and') {
+    used.add(6);
+    used.add(2);
+    return bin('and', bin('or', f.l.l, f.r), bin('or', f.l.r, f.r));
+  }
+  return bin('or', distributeOnce(f.l, used), distributeOnce(f.r, used));
+}
+
+const isNnf = (f: Formula): boolean =>
+  f.kind === 'atom' || f.kind === 'const'
+    ? true
+    : f.kind === 'not'
+      ? f.f.kind === 'atom'
+      : f.kind !== 'imp' && f.kind !== 'iff' && isNnf(f.l) && isNnf(f.r);
+
+const isCnfShape = (f: Formula): boolean => asCnf(f) !== undefined;
+
+type Lit = Formula;
+const litKey = (l: Lit) => toTex(l);
+const complementary = (a: Lit, b: Lit) =>
+  (a.kind === 'not' && litKey(a.f) === litKey(b)) ||
+  (b.kind === 'not' && litKey(b.f) === litKey(a));
+
+function literalLists(f: Formula): Lit[][] {
+  const flat = (x: Formula, op: 'and' | 'or'): Formula[] =>
+    x.kind === op ? [...flat(x.l, op), ...flat(x.r, op)] : [x];
+  return flat(f, 'and').map((c) => flat(c, 'or'));
+}
+
+/**
+ * CNF by equivalence transformations, in the style of Example 6.15: each step
+ * applies one law (possibly at several places at once), and names it.
+ * Order: eliminate → / ↔; push negations inwards; distribute; then clean up
+ * (duplicate literals, clauses containing F ∨ ¬F, duplicate clauses,
+ * absorbed clauses). Literal order is never changed silently.
  */
 export function cnfSteps(f: Formula): TransformStep[] {
   const steps: TransformStep[] = [{ formula: f, why: '' }];
+  const last = () => steps[steps.length - 1].formula;
   const push = (g: Formula, why: string) => {
-    if (formulaKey(g) !== formulaKey(steps[steps.length - 1].formula))
-      steps.push({ formula: g, why });
+    if (formulaKey(g) !== formulaKey(last())) steps.push({ formula: g, why });
   };
-  const a = eliminateArrows(f);
   push(
-    a,
+    eliminateArrows(f),
     '$F \\rightarrow G \\equiv \\neg F \\vee G$' +
       (hasIff(f)
         ? ', $F \\leftrightarrow G \\equiv (\\neg F \\vee G) \\wedge (F \\vee \\neg G)$'
         : ''),
   );
-  const b = negationNormalForm(a);
-  push(b, 'de Morgan and double negation (Lemma 6.1 8), 7))');
-  const c = distributeOr(b);
-  push(c, 'distributive law (Lemma 6.1 6))');
-  const tidy = tidyCnf(c);
-  push(tidy, 'idempotence; drop clauses containing $F \\vee \\neg F$ (Lemma 6.1 1), 9), 11))');
+  for (let i = 0; i < 30 && !isNnf(last()); i++) {
+    const used = new Set<number>();
+    const g = pushNegationsOnce(last(), used);
+    const names = [used.has(8) && 'de Morgan', used.has(7) && 'double negation'].filter(Boolean);
+    push(g, `${names.join(' and ')}; ${lemma61(...[8, 7].filter((r) => used.has(r)))}`);
+  }
+  for (let i = 0; i < 30 && !isCnfShape(last()); i++) {
+    const used = new Set<number>();
+    const g = distributeOnce(last(), used);
+    push(
+      g,
+      used.has(2)
+        ? `distributive law, with commutativity; ${lemma61(6, 2)}`
+        : `distributive law; ${lemma61(6)}`,
+    );
+  }
+  // Clean-up, one kind of simplification per step.
+  let cs = literalLists(last());
+  const rebuild = (lists: Lit[][]) => cnfFromLiterals(lists);
+  if (cs.some((c) => new Set(c.map(litKey)).size < c.length)) {
+    cs = cs.map((c) => c.filter((l, i) => c.findIndex((m) => litKey(m) === litKey(l)) === i));
+    push(
+      rebuild(cs),
+      `remove repeated literals (idempotence, with commutativity); ${lemma61(1, 2)}`,
+    );
+  }
+  if (cs.some((c) => c.some((l) => c.some((m) => complementary(l, m))))) {
+    cs = cs.filter((c) => !c.some((l) => c.some((m) => complementary(l, m))));
+    push(
+      rebuild(cs),
+      `drop clauses containing $F \\vee \\neg F$, since $F \\vee \\neg F \\vee \\ldots \\equiv \\top$ and $\\top \\wedge G \\equiv G$; ${lemma61(11, 9)}`,
+    );
+  }
+  const ckey = (c: Lit[]) => c.map(litKey).sort().join(',');
+  if (new Set(cs.map(ckey)).size < cs.length) {
+    cs = cs.filter((c, i) => cs.findIndex((d) => ckey(d) === ckey(c)) === i);
+    push(rebuild(cs), `remove repeated clauses (idempotence); ${lemma61(1)}`);
+  }
+  const subsumes = (a: Lit[], b: Lit[]) =>
+    a.length < b.length && a.every((l) => b.some((m) => litKey(m) === litKey(l)));
+  if (cs.some((c) => cs.some((d) => subsumes(d, c)))) {
+    cs = cs.filter((c) => !cs.some((d) => subsumes(d, c)));
+    push(
+      rebuild(cs),
+      `drop clauses that contain another clause, since $F \\wedge (F \\vee G) \\equiv F$ (absorption); ${lemma61(4)}`,
+    );
+  }
   return steps;
 }
 
@@ -556,27 +673,6 @@ function hasIff(f: Formula): boolean {
   if (f.kind === 'not') return hasIff(f.f);
   if (f.kind === 'atom' || f.kind === 'const') return false;
   return hasIff(f.l) || hasIff(f.r);
-}
-
-/** Removes duplicate literals, tautological clauses and duplicate clauses. */
-export function tidyCnf(f: Formula): Formula {
-  const cnf = asCnf(f);
-  if (!cnf) return f;
-  const seen = new Set<string>();
-  const out: Formula[][] = [];
-  for (const c of cnf) {
-    const lits = clause(c.map((l) => (l.negated ? `¬${l.atom}` : l.atom)));
-    if (lits.some((l) => lits.includes(negateLiteral(l)))) continue;
-    const k = clauseKey(lits);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push(
-      lits.map((l) =>
-        l.startsWith('¬') ? not({ kind: 'atom', name: l.slice(1) }) : { kind: 'atom', name: l },
-      ),
-    );
-  }
-  return cnfFromLiterals(out);
 }
 
 /** The clause set of any formula, via `cnfSteps` (tautological clauses dropped). */

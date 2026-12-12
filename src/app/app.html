@@ -12,12 +12,12 @@
         <span class="font-serif text-xl font-semibold tracking-tight text-ink"
           >discpass<span class="text-brand">.ch</span></span
         >
-        <span class="hidden text-xs text-muted lg:inline">Diskrete Mathematik · exam prep</span>
+        <span class="hidden text-xs text-muted xl:inline">Diskrete Mathematik · exam prep</span>
       </a>
 
       <button
         type="button"
-        class="btn ml-auto md:hidden"
+        class="btn ml-auto lg:hidden"
         aria-controls="main-nav"
         [attr.aria-expanded]="menuOpen()"
         (click)="menuOpen.set(!menuOpen())"
@@ -28,10 +28,10 @@
       <nav
         id="main-nav"
         aria-label="Main"
-        class="absolute inset-x-0 top-full border-b border-line bg-paper md:static md:ml-auto md:block md:border-0 md:bg-transparent"
+        class="absolute inset-x-0 top-full border-b border-line bg-paper lg:static lg:ml-auto lg:block lg:border-0 lg:bg-transparent"
         [class.hidden]="!menuOpen()"
       >
-        <ul class="flex flex-col gap-1 p-3 text-sm md:flex-row md:items-center md:p-0">
+        <ul class="flex flex-col gap-1 p-3 text-sm lg:flex-row lg:items-center lg:gap-0.5 lg:p-0">
           @for (item of nav; track item.path) {
             <li>
               <a

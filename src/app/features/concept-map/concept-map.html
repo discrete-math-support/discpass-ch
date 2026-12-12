@@ -1,13 +1,14 @@
 <header class="mb-5">
   <p class="eyebrow">Concept map</p>
-  <h1 class="page-title mt-1">The whole course on one page</h1>
+  <h1 class="page-title mt-1">How the script fits together</h1>
   <p class="lead mt-3">
-    All {{ concepts.length }} numbered definitions and results of the script, by section. Pick one
-    to see what it builds on and what builds on it.
+    All {{ concepts.length }} numbered definitions and results of the script, chapter by chapter.
+    Dots show how much exam weight depends on each one. Pick a concept to see what it builds on and
+    what builds on it — across chapters.
   </p>
 </header>
 
-<div class="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+<div class="mb-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
   <div class="relative sm:w-80">
     <label class="flex flex-col gap-1 text-sm text-muted"
       >Find a concept
@@ -47,100 +48,140 @@
     <input
       type="checkbox"
       class="size-4"
-      [checked]="heat()"
-      (change)="heat.set($any($event.target).checked)"
+      [checked]="relevantOnly()"
+      (change)="relevantOnly.set($any($event.target).checked)"
     />
-    Show exam weight
+    Only what exams use
   </label>
   <ul
     class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted sm:ml-auto"
     aria-label="Legend"
   >
     <li class="flex items-center gap-1.5">
-      <span class="chip-demo rounded-full" aria-hidden="true"></span> definition
+      <span class="badge-demo rounded-full border-[1.5px] border-muted px-1.5" aria-hidden="true"
+        >D</span
+      >
+      definition
     </li>
     <li class="flex items-center gap-1.5">
-      <span class="chip-demo rounded-sm bg-surface" aria-hidden="true"></span> theorem, lemma,
-      corollary
+      <span class="badge-demo rounded-sm border-[1.5px] border-muted px-1.5" aria-hidden="true"
+        >T</span
+      >
+      theorem, lemma (L), corollary (C)
     </li>
-    @if (heat()) {
-      <li class="flex items-center gap-1.5">
-        <span class="heat-dot" aria-hidden="true"></span> appears in exam task types
-      </li>
-    }
+    <li class="flex items-center gap-1.5">
+      <span class="inline-flex gap-[3px]" aria-hidden="true"
+        ><span class="heat-dot"></span><span class="heat-dot"></span
+        ><span class="heat-dot off"></span
+      ></span>
+      exam weight
+    </li>
   </ul>
 </div>
 
-<div class="map-wide grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-  <div class="map-columns" role="group" aria-label="Concepts by chapter and section">
-    @for (group of groups; track group.ch.n) {
-      <h2 class="map-chapter" [style.--chapter]="group.ch.color">
-        <span class="text-xs font-semibold tracking-wide text-muted uppercase"
-          >Chapter {{ group.ch.n }}</span
-        >
-        <span class="block font-serif text-lg font-semibold text-ink">{{ group.ch.short }}</span>
-      </h2>
-      @for (t of group.topics; track t.id) {
+<nav class="chapter-bar scroll-hint mb-4" aria-label="Chapters">
+  @for (g of groups; track g.ch.n) {
+    <button
+      type="button"
+      class="chapter-pill"
+      [style.--chapter]="g.ch.color"
+      [attr.aria-pressed]="chapter() === g.ch.n"
+      (click)="setChapter(g.ch.n)"
+    >
+      <span class="chapter-num" aria-hidden="true">{{ g.ch.n }}</span>
+      <span class="text-sm font-semibold leading-tight"
+        ><span class="sr-only">Chapter {{ g.ch.n }}: </span>{{ g.ch.short }}</span
+      >
+      <span class="chapter-meta">
+        {{ g.weight.toFixed(0) }}% of exam weight
+        @if (selected() && linkedPerChapter().get(g.ch.n); as k) {
+          · <span class="font-semibold text-ink">{{ k }} linked</span>
+        }
+      </span>
+    </button>
+  }
+</nav>
+
+<p class="sr-only" aria-live="polite">
+  Chapter {{ group().ch.n }}, {{ visibleCount() }} concepts shown
+</p>
+
+<div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <div>
+    <h2 class="mb-3 font-serif text-xl font-semibold text-ink">
+      Chapter {{ group().ch.n }} · {{ group().ch.title }}
+    </h2>
+    <div class="sections">
+      @for (t of group().topics; track t.id) {
         <section
-          class="map-topic"
-          [style.--chapter]="group.ch.color"
-          [attr.aria-label]="'Section ' + t.id + ' ' + t.title"
+          class="section-card"
+          [style.--chapter]="group().ch.color"
+          [attr.aria-labelledby]="'sec-' + t.id"
         >
-          <a
-            class="block text-sm leading-snug font-semibold text-ink hover:text-brand"
-            [routerLink]="['/topics', t.id]"
-          >
-            §{{ t.id }} {{ t.title }}
-            @if (t.starred) {
-              <span class="font-normal text-muted" title="starred in the script: not exam material"
-                >★</span
+          <div class="section-head">
+            <h3 [id]="'sec-' + t.id" class="text-sm font-semibold leading-snug">
+              <a class="text-ink no-underline hover:text-brand" [routerLink]="['/topics', t.id]"
+                >§{{ t.id }} {{ t.title }}</a
               >
-            }
-          </a>
-          @if (heat()) {
-            <div
-              class="mt-1.5 flex items-center gap-2"
-              [attr.aria-label]="'Exam weight ' + (t.heat * 100).toFixed(0) + ' of 100'"
-            >
-              <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
-                <div
-                  class="h-full rounded-full"
-                  style="background: var(--seq-5)"
-                  [style.width.%]="t.heat * 100"
-                ></div>
+              @if (t.starred) {
+                <span
+                  class="font-normal text-muted"
+                  title="starred in the script: not exam material"
+                  >★</span
+                >
+              }
+            </h3>
+            <div class="mt-1.5 flex items-center gap-2">
+              <div class="weight-track flex-1" aria-hidden="true">
+                <div class="weight-fill" [style.width.%]="t.heat * 100"></div>
               </div>
+              <span class="whitespace-nowrap text-right text-xs text-muted">{{
+                t.heat === 0 ? 'not in exams' : 'weight ' + (t.heat * 100).toFixed(0)
+              }}</span>
             </div>
-          }
-          <ul class="mt-2 flex flex-wrap gap-1">
-            @for (c of t.concepts; track c.id) {
+          </div>
+          <ul class="mt-2 flex flex-col gap-0.5">
+            @for (c of t.shown; track c.id) {
               @let st = nodeState(c.id);
               <li>
                 <button
                   type="button"
-                  class="concept-chip"
-                  [class.rounded-full]="c.kind === 'definition'"
+                  class="concept-row"
                   [attr.data-kind]="c.kind"
                   [attr.data-state]="st"
                   [attr.aria-pressed]="st === 'selected'"
-                  [attr.aria-label]="c.citation + ': ' + c.label"
-                  [title]="c.citation + ' — ' + c.label"
                   (click)="select(st === 'selected' ? undefined : c.id)"
                 >
-                  {{ kindShort(c) }}{{ c.number }}
-                  @if (heat()) {
-                    @for (d of heatDots(c); track $index) {
-                      <span class="heat-dot" aria-hidden="true"></span>
-                    }
+                  <span class="badge">{{ kindShort(c) }} {{ c.number }}</span>
+                  <span class="concept-name">{{ c.label }}</span>
+                  @if (st === 'ancestor') {
+                    <span class="relation-tag">needed</span>
+                  } @else if (st === 'descendant') {
+                    <span class="relation-tag">uses it</span>
                   }
+                  <span class="sr-only">, exam weight {{ heatLevel(c) }} of 3</span>
+                  <span class="dots" aria-hidden="true">
+                    @for (d of [0, 1, 2]; track d) {
+                      <span class="heat-dot" [class.off]="d >= heatLevel(c)"></span>
+                    }
+                  </span>
                 </button>
               </li>
             }
           </ul>
         </section>
+      } @empty {
+        <p class="text-muted">No concept of this chapter is used by exam task types.</p>
       }
-    }
+    </div>
   </div>
 
+  <div
+    class="sheet-backdrop"
+    [class.is-open]="!!selected()"
+    (click)="select(undefined)"
+    aria-hidden="true"
+  ></div>
   <aside
     class="detail-panel"
     [class.is-open]="!!selected()"
@@ -268,7 +309,9 @@
               <a class="link" [routerLink]="['/tasks', t.type.id]"
                 ><app-rich-text [text]="t.type.title"
               /></a>
-              <span class="text-muted">· {{ t.examCount }} exams</span>
+              <span class="text-muted"
+                >· {{ t.examCount }} {{ t.examCount === 1 ? 'exam' : 'exams' }}</span
+              >
             </li>
           }
         </ul>
@@ -306,12 +349,16 @@
       <h2 class="font-semibold text-ink">How to read the map</h2>
       <ul class="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted">
         <li>
-          Each chip is one numbered item of the script: D = definition, T/L/C = theorem, lemma,
+          Each row is one numbered item of the script: D = definition, T/L/C = theorem, lemma,
           corollary.
         </li>
-        <li>Select a chip: its prerequisites get an orange ring, what builds on it a blue ring.</li>
         <li>
-          The bar under a section and the dots on a chip show how much exam weight depends on it.
+          Select a row: what it builds on is marked <strong class="text-ink">needed</strong>, what
+          builds on it <strong class="text-ink">uses it</strong>. The chapter buttons count linked
+          concepts in other chapters.
+        </li>
+        <li>
+          The bar under a section and the dots on a row show how much exam weight depends on it.
         </li>
         <li>Section titles link to the section pages with exam tasks, slides and sheets.</li>
       </ul>

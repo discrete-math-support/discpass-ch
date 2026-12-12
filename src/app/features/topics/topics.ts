@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { CHAPTERS, TOPICS } from '@content/course';
 import { occurrencesForTopic, topicRelevance } from '@content/exams/analytics';
 import { ChapterChip } from '../../ui/chapter-chip/chapter-chip';
+import { plural } from '../../ui/format';
 
 @Component({
   selector: 'app-topics',
@@ -10,6 +11,7 @@ import { ChapterChip } from '../../ui/chapter-chip/chapter-chip';
   templateUrl: './topics.html',
 })
 export class Topics {
+  protected readonly plural = plural;
   private readonly heat = topicRelevance();
   private readonly maxHeat = Math.max(...this.heat.values());
   protected readonly groups = CHAPTERS.map((ch) => ({

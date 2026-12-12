@@ -39,7 +39,7 @@ export const LABS: readonly Lab[] = [
     chapter: 4,
     sections: ['4.2', '4.5', '5.3.8'],
     blurb:
-      'Extended Euclid tables, inverses, R_m(a^b) with Fermat–Euler steps, CRT systems, φ(n), RSA.',
+      'Extended Euclid tables, inverses, huge powers modulo m with Fermat–Euler steps, CRT systems, φ(n), RSA.',
   },
   {
     id: 'groups',

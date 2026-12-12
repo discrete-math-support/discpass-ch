@@ -39,9 +39,35 @@ export interface TaskPart {
   readonly solution: readonly Block[];
 }
 
+/**
+ * Difficulty of a generated task. `medium` is calibrated to a typical exam
+ * part; the others scale numbers, sizes and the number of parts.
+ */
+export type Level = 'very-easy' | 'easy' | 'medium' | 'hard';
+
+export const LEVELS: readonly {
+  readonly id: Level;
+  readonly label: string;
+  readonly hint: string;
+}[] = [
+  { id: 'very-easy', label: 'Very easy', hint: 'Warm-up: small instances, fewer parts.' },
+  { id: 'easy', label: 'Easy', hint: 'Smaller than in the exam, same steps.' },
+  { id: 'medium', label: 'Exam level', hint: 'About the size of a typical exam part.' },
+  { id: 'hard', label: 'Hard', hint: 'Larger than a typical exam part.' },
+];
+
+export const isLevel = (x: unknown): x is Level => LEVELS.some((l) => l.id === x);
+
+/** Picks the value for a level. */
+export const byLevel = <T>(level: Level, values: Readonly<Record<Level, T>>): T => values[level];
+
+/** Index of a level: 0 (very easy) … 3 (hard). */
+export const levelIndex = (level: Level): number => LEVELS.findIndex((l) => l.id === level);
+
 export interface GeneratedTask {
   readonly generator: string;
   readonly seed: number;
+  readonly level: Level;
   readonly intro: readonly Block[];
   readonly parts: readonly TaskPart[];
 }
@@ -54,7 +80,12 @@ export interface TaskGenerator {
   readonly taskTypes: readonly string[];
   /** One sentence on what the generated tasks ask. */
   readonly blurb: string;
-  readonly generate: (rng: Rng, seed: number) => GeneratedTask;
+  /** Levels offered for this generator (default: all four). Must include `medium`. */
+  readonly levels?: readonly Level[];
+  /** Per-generator names and hints for levels, overriding `LEVELS`. */
+  readonly levelText?: Partial<Record<Level, { readonly label: string; readonly hint: string }>>;
+  /** Builds the task. Must only use `rng` for randomness. */
+  readonly generate: (rng: Rng, seed: number, level: Level) => Omit<GeneratedTask, 'level'>;
 }
 
 export const text = (t: string): Block => ({ kind: 'text', text: t });
@@ -69,3 +100,13 @@ export const chain = (lines: readonly ChainLine[], rel = '\\equiv'): Block => ({
   rel,
   lines,
 });
+
+/** The levels a generator offers, with their (possibly overridden) names. */
+export function levelsOf(
+  g: TaskGenerator,
+): readonly { readonly id: Level; readonly label: string; readonly hint: string }[] {
+  return LEVELS.filter((l) => !g.levels || g.levels.includes(l.id)).map((l) => ({
+    ...l,
+    ...(g.levelText?.[l.id] ?? {}),
+  }));
+}

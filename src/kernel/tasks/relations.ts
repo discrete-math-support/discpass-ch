@@ -4,7 +4,7 @@
  */
 import type { Rng } from '../core';
 import * as R from '../relations';
-import { math, table, text, type Block, type TaskGenerator } from './model';
+import { byLevel, math, table, text, type Block, type TaskGenerator, type TaskPart } from './model';
 
 const pairsTex = (pairs: readonly (readonly [number, number])[], label: (i: number) => string) =>
   pairs.length === 0
@@ -59,29 +59,60 @@ export const relationTask: TaskGenerator = {
   taskTypes: ['relation-properties', 'relation-computation', 'equivalence-relations'],
   blurb:
     'Check properties with counterexamples, compose relations, and build the transitive closure and the generated equivalence relation.',
-  generate: (rng, seed) => {
-    const n = 4;
+  generate: (rng, seed, level) => {
+    const C = byLevel(level, {
+      'very-easy': { n: 3, rho: [3, 4], sigma: [2, 3], parts: 2 },
+      easy: { n: 4, rho: [3, 5], sigma: [3, 4], parts: 3 },
+      medium: { n: 4, rho: [4, 6], sigma: [3, 5], parts: 4 },
+      hard: { n: 5, rho: [6, 9], sigma: [4, 7], parts: 4 },
+    });
+    const n = C.n;
     const L = (i: number) => `${i + 1}`;
-    const rho = randomRelation(rng, n, 4, 6);
-    const sigma = randomRelation(rng, n, 3, 5);
+    const elems = Array.from({ length: n }, (_, i) => i);
+    let rho: R.Matrix;
+    // Avoid relations whose closure is trivial to read off.
+    do rho = randomRelation(rng, n, C.rho[0], C.rho[1]);
+    while (
+      level !== 'very-easy' &&
+      R.toPairs(R.transitiveClosure(rho)).length === R.toPairs(rho).length
+    );
+    let sigma: R.Matrix;
+    do sigma = randomRelation(rng, n, C.sigma[0], C.sigma[1]);
+    while (R.toPairs(R.compose(rho, sigma)).length === 0);
     const rs = R.compose(rho, sigma);
     const closure = R.transitiveClosure(rho);
     const sym = R.union(R.union(rho, R.inverse(rho)), R.identity(n));
     const theta = R.transitiveClosure(sym);
     const cls = R.classes(theta);
     const all = (m: R.Matrix) => pairsTex(R.toPairs(m), L);
+    // ρ, ρ², ρ³, … until the union stops growing (at most n powers are needed).
+    const powerRows: string[][] = [];
+    {
+      let acc = rho;
+      for (let k = 1; k <= n; k++) {
+        const pk = R.power(rho, k);
+        const before = R.toPairs(acc).length;
+        if (k > 1) acc = R.union(acc, pk);
+        powerRows.push([
+          `$\\rho^{${k}}$`,
+          `$${all(pk)}$`,
+          k === 1 ? '—' : R.toPairs(acc).length > before ? 'yes' : 'no: stop',
+        ]);
+        if (k > 1 && R.toPairs(acc).length === before) break;
+      }
+    }
     const compRows = R.toPairs(rs).map(([a, c]) => {
-      const b = [0, 1, 2, 3].find((x) => rho[a][x] && sigma[x][c]) as number;
+      const b = elems.find((x) => rho[a][x] && sigma[x][c]) as number;
       return [`$(${L(a)}, ${L(c)})$`, `$${L(a)} \\,\\rho\\, ${L(b)} \\,\\sigma\\, ${L(c)}$`];
     });
     return {
       generator: 'relations',
       seed,
       intro: [
-        text('Let $A = \\{1, 2, 3, 4\\}$ and consider the relations on $A$'),
+        text(`Let $A = ${setTex(elems.map(L))}$ and consider the relations on $A$`),
         math(`\\rho = ${all(rho)}, \\qquad \\sigma = ${all(sigma)}`),
       ],
-      parts: [
+      parts: (<TaskPart[]>[
         {
           label: 'a',
           prompt: [
@@ -115,7 +146,10 @@ export const relationTask: TaskGenerator = {
             text(
               '$\\rho^* = \\rho \\cup \\rho^2 \\cup \\rho^3 \\cup \\dots$ contains $(a, b)$ iff there is a walk of length $\\ge 1$ from $a$ to $b$ (Definition 3.18). Here:',
             ),
-            math(`\\rho^2 = ${all(R.power(rho, 2))}`),
+            table(['Power', 'Pairs ($\\rho^{k} = \\rho^{k-1}\\rho$)', 'Union grows?'], powerRows),
+            text(
+              'Once a power adds nothing new to the union, no later power will (every later walk is built from shorter ones).',
+            ),
             math(`\\rho^* = ${all(closure)}`),
             text('Note that $(a, a) \\in \\rho^*$ only if $a$ lies on a cycle.'),
           ],
@@ -135,7 +169,7 @@ export const relationTask: TaskGenerator = {
             text(`So $\\theta$ has $${R.toPairs(theta).length}$ pairs: all pairs within a class.`),
           ],
         },
-      ],
+      ]).slice(0, C.parts),
     };
   },
 };
@@ -159,11 +193,17 @@ export const posetTask: TaskGenerator = {
   taskTypes: ['partial-orders', 'hasse-diagrams', 'poset-elements'],
   blurb:
     'Draw the Hasse diagram of a divisibility poset, find extremal elements and bounds, and decide whether it is a lattice.',
-  generate: (rng, seed) => {
-    const base = rng.pick(POSET_BASES);
+  generate: (rng, seed, level) => {
+    const C = byLevel(level, {
+      'very-easy': { size: [5, 5], s: [2, 2], parts: 2 },
+      easy: { size: [5, 6], s: [2, 2], parts: 3 },
+      medium: { size: [6, 8], s: [2, 3], parts: 4 },
+      hard: { size: [8, 9], s: [3, 3], parts: 4 },
+    });
+    const base = rng.pick(POSET_BASES.filter((b) => b.length >= C.size[0]));
     const values = rng
       .shuffle(base)
-      .slice(0, rng.int(6, Math.min(8, base.length)))
+      .slice(0, rng.int(C.size[0], Math.min(C.size[1], base.length)))
       .sort((a, b) => a - b);
     const rel = R.divisibility(values);
     const L = (i: number) => `${values[i]}`;
@@ -176,7 +216,7 @@ export const posetTask: TaskGenerator = {
     // S: two or three incomparable-ish elements
     const S = rng
       .shuffle(values.map((_, i) => i))
-      .slice(0, rng.int(2, 3))
+      .slice(0, rng.int(C.s[0], C.s[1]))
       .sort((a, b) => a - b);
     const ub = R.upperBounds(rel, S);
     const lb = R.lowerBounds(rel, S);
@@ -191,7 +231,7 @@ export const posetTask: TaskGenerator = {
         text('Consider the poset $(A; \\mid)$ where $\\mid$ is divisibility and'),
         math(`A = ${setTex(values)}`),
       ],
-      parts: [
+      parts: (<TaskPart[]>[
         {
           label: 'a',
           prompt: [text('Draw the Hasse diagram of $(A; \\mid)$.')],
@@ -261,7 +301,7 @@ export const posetTask: TaskGenerator = {
             ),
           ],
         },
-      ],
+      ]).slice(0, C.parts),
     };
   },
 };

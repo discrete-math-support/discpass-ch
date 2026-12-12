@@ -50,6 +50,11 @@ export interface Exercise {
   readonly options?: readonly string[];
   /** Placeholder / format hint for the input. */
   readonly hint: string;
+  /**
+   * For `pairs`: the elements, as written in answers. The UI then offers a
+   * tappable grid of all pairs instead of free typing.
+   */
+  readonly pairDomain?: readonly string[];
   readonly check: (answer: string) => Feedback;
   /** A canonical correct answer in input syntax (for "reveal" and tests). */
   readonly answer: string;
@@ -251,6 +256,7 @@ const relationPower: Drill = {
       drill: 'relation-power',
       seed,
       kind: 'pairs',
+      pairDomain: ['1', '2', '3', '4'],
       hint: '(1,2), (2,3), … — or ∅',
       prompt: `Let $\\rho$ be the relation on $A = \\{1, 2, 3, 4\\}$ below. List all pairs of $\\rho^{${which}}$.`,
       display: `\\rho = ${pairTex(R.toPairs(rel))}`,
@@ -261,8 +267,11 @@ const relationPower: Drill = {
       answer: pairs.map(([a, b]) => `(${a + 1},${b + 1})`).join(', ') || '∅',
       solution: [
         which === '*'
-          ? 'Draw the graph; $(a,b) \\in \\rho^*$ iff there is a walk of length $\\ge 1$ from $a$ to $b$ (no reflexive pairs added for free).'
-          : `$(a,b) \\in \\rho^{${which}}$ iff there is a walk of exactly ${which} edges from $a$ to $b$.`,
+          ? 'Draw the graph; $(a,b) \\in \\rho^*$ iff there is a walk of length $\\ge 1$ from $a$ to $b$ (no reflexive pairs added for free). Equivalently, take the union of the powers until nothing new appears:'
+          : `$(a,b) \\in \\rho^{${which}}$ iff there is a walk of exactly ${which} edges from $a$ to $b$. Compute the powers one at a time, $\\rho^{k} = \\rho^{k-1}\\rho$:`,
+        ...Array.from({ length: which === '*' ? n - 1 : Number(which) - 2 }, (_, i) => i + 2).map(
+          (k) => `$\\rho^{${k}} = ${pairTex(R.toPairs(R.power(rel, k)))}$`,
+        ),
         `$\\rho^{${which}} = ${pairTex(pairs)}$`,
       ],
     };
@@ -378,6 +387,7 @@ const hasseCovers: Drill = {
       drill: 'hasse-covers',
       seed,
       kind: 'pairs',
+      pairDomain: values.map(String),
       hint: '(a,b) for every edge from a up to b',
       prompt: `List every edge $(a, b)$ of the Hasse diagram of the poset $(A; \\mid)$, where $b$ covers $a$.`,
       display: `A = \\{${values.join(', ')}\\}`,
@@ -491,7 +501,7 @@ const modpow: Drill = {
 
 const gcdDrill: Drill = {
   id: 'gcd',
-  title: 'gcd and Bézout coefficients',
+  title: 'gcd and lcm',
   chapter: 4,
   taskType: 'gcd-lcm',
   generate: (rng, seed) => {
@@ -513,7 +523,7 @@ const gcdDrill: Drill = {
         ...r.rows
           .filter((row) => row.b !== 0)
           .map((row) => `$${row.a} = ${row.q} \\cdot ${row.b} + ${row.r}$`),
-        `$\\gcd(${a}, ${b}) = ${r.gcd} = ${r.u} \\cdot ${Math.max(a, b)} + (${r.v}) \\cdot ${Math.min(a, b)}$ (Bézout).`,
+        `The last non-zero remainder is $\\gcd(${a}, ${b}) = ${r.gcd}$.`,
         ...(ask === 'lcm'
           ? [`$\\mathrm{lcm}(${a}, ${b}) = ${a} \\cdot ${b} / ${r.gcd} = ${answer}$`]
           : []),
@@ -550,36 +560,6 @@ const phiDrill: Drill = {
   },
 };
 
-const inverseDrill: Drill = {
-  id: 'inverse',
-  title: 'Multiplicative inverse modulo $m$',
-  chapter: 4,
-  taskType: 'modular-inverse',
-  generate: (rng, seed) => {
-    const m = rng.pick([17, 23, 26, 31, 35, 41, 47, 53, 71, 97, 100]);
-    let a: number;
-    do a = rng.int(2, m - 1);
-    while (gcd(a, m) !== 1);
-    const r = extendedEuclid(m, a);
-    const inv = modInverse(a, m) as number;
-    return {
-      drill: 'inverse',
-      seed,
-      kind: 'int',
-      hint: `a number in 0 … ${m - 1}`,
-      prompt: `Compute $${a}^{-1} \\bmod ${m}$, i.e. the $x \\in \\mathbb{Z}_{${m}}$ with $${a}x \\equiv_{${m}} 1$.`,
-      check: intCheck(inv),
-      answer: String(inv),
-      solution: [
-        ...r.rows
-          .filter((row) => row.b !== 0)
-          .map((row) => `$${row.a} = ${row.q} \\cdot ${row.b} + ${row.r}$`),
-        `Back-substitution: $1 = ${r.u} \\cdot ${m} + (${r.v}) \\cdot ${a}$, so $${a}^{-1} \\equiv_{${m}} ${r.v} \\equiv_{${m}} ${inv}$.`,
-      ],
-    };
-  },
-};
-
 const crtDrill: Drill = {
   id: 'crt',
   title: 'Chinese remainder theorem',
@@ -598,7 +578,9 @@ const crtDrill: Drill = {
       [3, 5, 7],
     ];
     const moduli = rng.pick(sets);
-    const residues = moduli.map((m) => rng.int(0, m - 1));
+    let residues: number[];
+    do residues = moduli.map((m) => rng.int(0, m - 1));
+    while (new Set(residues).size === 1);
     const s = solveCrt(residues, moduli);
     const M = moduli.reduce((a, b) => a * b, 1);
     return {
@@ -883,13 +865,33 @@ const fieldInverse: Drill = {
       display: `m(x) = ${P.toTex(mm)},\\qquad a(x) = ${P.toTex(a)}`,
       check: polyCheck(inv, p),
       answer: P.toText(inv),
-      solution: [
-        'Extended Euclid on $(a(x), m(x))$, or solve $a(x)(bx + c) \\equiv_{m(x)} 1$ as a linear system in $b, c$.',
-        `$a(x)^{-1} = ${P.toTex(inv)}$; check: $(${P.toTex(a)})(${P.toTex(inv)}) \\equiv_{m(x)} ${P.toTex(P.mulMod(a, inv, mm, p))}$.`,
-      ],
+      solution: fieldInverseSteps(a, mm, p, inv),
     };
   },
 };
+
+/** Worked steps for the inverse of a polynomial of degree ≤ 1 modulo a quadratic. */
+function fieldInverseSteps(a: P.Poly, m: P.Poly, p: number, inv: P.Poly): string[] {
+  const check = `Check: $(${P.toTex(a)})(${P.toTex(inv)}) = ${P.toTex(P.mul(a, inv, p))} \\equiv_{m(x)} ${P.toTex(P.mulMod(a, inv, m, p))}$.`;
+  if (P.degree(a) === 0) {
+    return [
+      `$a(x) = ${P.toTex(a)}$ is a constant, so its inverse is the inverse of $${a[0]}$ in $\\mathbb{Z}_{${p}}$: $${P.toTex(inv)}$.`,
+      check,
+    ];
+  }
+  const { q, r } = P.divmod(m, a, p);
+  const k = r[0];
+  const kInv = modInverse(k, p) as number;
+  const minusQ = P.sub([], q, p);
+  return [
+    `Divide $m(x)$ by $a(x)$: $${P.toTex(m)} = (${P.toTex(q)}) \\cdot (${P.toTex(a)}) + ${k}$.`,
+    `Modulo $m(x)$ this says $${k} \\equiv_{m(x)} -(${P.toTex(q)}) \\cdot a(x) = (${P.toTex(minusQ)}) \\cdot a(x)$.`,
+    k === 1
+      ? `So $a(x)^{-1} = ${P.toTex(minusQ)}$.`
+      : `Multiply by $${k}^{-1} = ${kInv}$ in $\\mathbb{Z}_{${p}}$: $a(x)^{-1} = ${kInv} \\cdot (${P.toTex(minusQ)}) = ${P.toTex(inv)}$.`,
+    check,
+  ];
+}
 
 const codeDistance: Drill = {
   id: 'code-distance',
@@ -915,7 +917,7 @@ const codeDistance: Drill = {
       check: intCheck(md.d),
       answer: String(md.d),
       solution: [
-        `Closest pair: $${md.pair[0]}$ and $${md.pair[1]}$ differ in ${md.d} positions.`,
+        `Closest pair: $${md.pair[0]}$ and $${md.pair[1]}$ differ in ${md.d} position${md.d === 1 ? '' : 's'}.`,
         `So $d_{\\min} = ${md.d}$ and the code corrects $t = ${t}$ error${t === 1 ? '' : 's'} (Theorem 5.41).`,
       ],
     };
@@ -998,8 +1000,16 @@ const truthTableDrill: Drill = {
   taskType: 'propositional-semantics',
   generate: (rng, seed) => {
     const names = ['A', 'B', 'C'];
-    const f = randomFormula(rng, 3, names);
+    let f = randomFormula(rng, 3, names);
+    for (let i = 0; i < 50 && prop.atoms(f).length < 3; i++) f = randomFormula(rng, 3, names);
     const taut = prop.tautology(f);
+    const tt = prop.truthTable([f]);
+    const rowsText = tt.rows
+      .map(
+        (r) =>
+          `${tt.atoms.map((x) => (r.assignment.get(x) ? 1 : 0)).join('')}\\mapsto ${r.values[0] ? 1 : 0}`,
+      )
+      .join(',\\ ');
     const model = prop.satisfying(f);
     const truth = taut.holds
       ? 'tautology'
@@ -1020,12 +1030,13 @@ const truthTableDrill: Drill = {
           ? { correct: true, message: 'Correct.' }
           : { correct: false, message: `It is ${truth}.` },
       solution: [
+        `Truth table (values of $${tt.atoms.join(', ')}$ $\\mapsto$ $F$): $${rowsText}$.`,
         taut.holds
-          ? 'True under every assignment.'
+          ? 'Every row gives $1$, so $F$ is a tautology.'
           : `False under $${assignmentTex(taut.witness)}$, so not a tautology.`,
         model
           ? `True under $${assignmentTex(model)}$, so satisfiable.`
-          : 'False under every assignment.',
+          : 'Every row gives $0$, so $F$ is unsatisfiable.',
       ],
     };
   },
@@ -1100,21 +1111,22 @@ const PRED_TEMPLATES: readonly string[] = [
 
 const freeVars: Drill = {
   id: 'free-vars',
-  title: 'Which variables occur free?',
+  title: 'Which symbols occur free?',
   chapter: 6,
   taskType: 'free-variables',
   generate: (rng, seed) => {
     const src = rng.pick(PRED_TEMPLATES);
     const r = pred.parsePredicate(src);
     if (!r.ok) throw new Error(r.error);
-    const free = pred.freeVariables(r.formula);
+    const free = [...pred.freeSymbolNames(r.formula)].sort();
     return {
       drill: 'free-vars',
       seed,
       kind: 'names',
-      hint: 'e.g. x, y — or ∅',
-      prompt: 'Which variables have at least one free occurrence in $F$?',
-      answer: free.join(', ') || '∅',
+      hint: 'e.g. P, f, x — predicate and function symbols and free variables',
+      prompt:
+        'List all symbols that occur free in $F$: predicate symbols, function symbols (including constants), and variables with a free occurrence.',
+      answer: pred.freeSymbolNames(r.formula).join(', '),
       display: `F = ${pred.predicateTex(r.formula)}`,
       check: (answer) => {
         const t = answer
@@ -1123,17 +1135,25 @@ const freeVars: Drill = {
           .trim();
         const got =
           t === '' || t === '∅' ? [] : [...new Set(t.split(/[\s,;]+/).filter(Boolean))].sort();
-        if (got.some((g) => !/^[u-z][0-9]*$/.test(g)))
-          return unreadable('variable names such as x, y');
+        if (got.some((g) => !/^[A-Za-z][0-9]*$/.test(g)))
+          return unreadable('symbol names such as P, f, x');
         if (got.join() === free.join()) return { correct: true, message: 'Correct.' };
+        const missing = free.filter((x) => !got.includes(x));
+        const extra = got.filter((x) => !free.includes(x));
         return {
           correct: false,
-          message: `Not quite — free: $${free.length ? free.join(', ') : '\\emptyset'}$. Free occurrences are underlined in the solution.`,
+          message: `Not quite: ${[
+            missing.length ? `missing $${missing.join(', ')}$` : '',
+            extra.length ? `not free: $${extra.join(', ')}$` : '',
+          ]
+            .filter(Boolean)
+            .join('; ')}. Free symbols are underlined in the solution.`,
         };
       },
       solution: [
         `$${pred.predicateTex(r.formula, true)}$`,
-        'An occurrence is bound if it lies inside the scope of a quantifier for the same variable; quantifiers bind as tightly as $\\neg$.',
+        `Free symbols: ${pred.freeSymbolsText(r.formula)}.`,
+        'Predicate and function symbols are always free (§6.6.3). A variable occurrence is bound if it lies inside the scope of a quantifier for the same variable; quantifiers bind as tightly as $\\neg$.',
       ],
     };
   },
@@ -1148,7 +1168,6 @@ export const DRILLS: readonly Drill[] = [
   modpow,
   gcdDrill,
   phiDrill,
-  inverseDrill,
   crtDrill,
   groupOrder,
   polyMod,
